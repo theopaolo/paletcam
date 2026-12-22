@@ -7,6 +7,7 @@ import {
 import { t } from "../../i18n.js";
 import { toRgbCss } from "../color-format.js";
 import { boundaryFeedback, detentFeedback, unlockUiFeedback } from "../ui-feedback.js";
+import { createCalendarMonth } from "./calendar.js";
 import { createCollectionRail } from "./collection-rail.js";
 import { createDayContentVirtualizer } from "./day-virtualizer.js";
 import { groupPalettesByDay, groupPalettesByMonth } from "./grouping.js";
@@ -57,6 +58,7 @@ function createZoomDots(mode) {
  * @property {() => Palette[]} getDisplayPalettes What the grid shows right now, filters applied.
  * @property {() => string} getEmptyMessage
  * @property {() => object} getCardOptions Per-gallery card options: the viewer opener, the picture source.
+ * @property {(dayKey: string, cell: HTMLElement) => void} [onOpenDay] A tap on a day of the calendar view.
  * @property {(card: HTMLElement) => void} [onCardMount]
  * @property {() => void} [syncChrome] Redraws the title, tally and chips around the grid.
  * @property {(state: { isEmpty: boolean }) => void} [afterRender]
@@ -67,7 +69,7 @@ function createZoomDots(mode) {
 
 /**
  * The part of a gallery panel that does not care whose catches it shows: the
- * five views, their zoom (button and pinch), the day or month groups, the
+ * views, their zoom (button and pinch), the day or month groups, the
  * virtualizer and the scrub rail. The personal collection and the community
  * feed both draw through it, so a change to one view lands in both.
  * @param {GalleryPresenterOptions} options
@@ -80,6 +82,7 @@ export function createGalleryPresenter({
   getDisplayPalettes,
   getEmptyMessage,
   getCardOptions,
+  onOpenDay,
   onCardMount,
   syncChrome,
   afterRender,
@@ -88,7 +91,10 @@ export function createGalleryPresenter({
   columnsKey = "collectionColumns",
 }) {
   const initialSettings = getAppSettings();
-  let viewMode = initialSettings.collectionViewMode;
+  // Both galleries follow one view setting, and the community has no calendar.
+  const resolveViewMode = (mode) =>
+    viewOptions.some((option) => option.mode === mode) ? mode : "grid";
+  let viewMode = resolveViewMode(initialSettings.collectionViewMode);
   let locale = initialSettings.locale;
   let activeDayVirtualizer = null;
   let rail = null;
@@ -187,6 +193,47 @@ export function createGalleryPresenter({
     return railEntries;
   }
 
+  /**
+   * The calendar view: a month per block, newest first. Its zoom is the number
+   * of months per row. From two up a day is too small to hit, so a tap brings
+   * the month back to full width, where days open.
+   * @param {Palette[]} palettes
+   * @returns {import("./collection-rail.js").RailEntry[]}
+   */
+  function renderCalendar(palettes) {
+    const wall = document.createElement("div");
+    wall.className = "collection-calendar";
+    const railEntries = groupPalettesByMonth(palettes).flatMap((monthGroup) => {
+      const month = createCalendarMonth(monthGroup, {
+        onOpenDay: (dayKey, cell) => {
+          if (getColumns() === COLLECTION_COLUMN_RANGES.calendar.min) {
+            onOpenDay?.(dayKey, cell);
+          }
+        },
+      });
+      month.addEventListener("click", () => {
+        if (getColumns() > COLLECTION_COLUMN_RANGES.calendar.min) {
+          unlockUiFeedback();
+          stepZoom(COLLECTION_COLUMN_RANGES.calendar.min, month);
+        }
+      });
+      wall.appendChild(month);
+      return monthGroup.palettes.map((palette) => ({
+        color: toRgbCss(getPaletteKeyColor(palette).color),
+        label: `${monthGroup.title} · ${monthGroup.paletteCount}`,
+        target: month,
+      }));
+    });
+    grid.appendChild(wall);
+    return railEntries;
+  }
+
+  function syncColumns() {
+    const columns = String(getColumns());
+    grid.style.setProperty("--collection-grid-columns", columns);
+    grid.dataset.columns = columns;
+  }
+
   function destroyVirtualizer() {
     activeDayVirtualizer?.destroy();
     activeDayVirtualizer = null;
@@ -261,7 +308,7 @@ export function createGalleryPresenter({
 
     grid.innerHTML = "";
     grid.dataset.viewMode = viewMode;
-    grid.style.setProperty("--collection-grid-columns", String(getColumns()));
+    syncColumns();
 
     if (displayPalettes.length === 0) {
       getRail()?.setEntries([]);
@@ -276,9 +323,10 @@ export function createGalleryPresenter({
       return true;
     }
 
-    if (viewMode === "spectrum") {
+    if (viewMode === "spectrum" || viewMode === "calendar") {
       syncChrome?.();
-      getRail()?.setEntries(renderSpectrumWall(displayPalettes));
+      const renderWall = viewMode === "spectrum" ? renderSpectrumWall : renderCalendar;
+      getRail()?.setEntries(renderWall(displayPalettes));
       afterRender?.({ isEmpty: false });
       return true;
     }
@@ -376,9 +424,9 @@ export function createGalleryPresenter({
    * it was: the first card reaching that line is found before the columns change
    * and scrolled back to the same height after.
    * @param {number} columns
-   * @param {number} anchorClientY
+   * @param {number | Element} anchorPoint A line on screen, or the card to keep in place.
    */
-  function stepZoom(columns, anchorClientY) {
+  function stepZoom(columns, anchorPoint) {
     const scrollRoot = getBodyScrollRoot();
     const { min, max } = COLLECTION_COLUMN_RANGES[viewMode];
     if (!(scrollRoot instanceof HTMLElement)) {
@@ -389,9 +437,12 @@ export function createGalleryPresenter({
       return;
     }
 
-    const anchor = [...grid.querySelectorAll(".palette-card")].find(
-      (card) => card.getBoundingClientRect().bottom > anchorClientY,
-    );
+    const anchor =
+      anchorPoint instanceof Element
+        ? anchorPoint
+        : [...grid.querySelectorAll(".palette-card, .calendar-month")].find(
+            (card) => card.getBoundingClientRect().bottom > anchorPoint,
+          );
     const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
 
     updateAppSettings({ [columnsKey]: { [viewMode]: columns } });
@@ -480,8 +531,9 @@ export function createGalleryPresenter({
   }
 
   function handleSettingsChange(settings) {
-    if (settings.collectionViewMode !== viewMode) {
-      viewMode = settings.collectionViewMode;
+    const nextViewMode = resolveViewMode(settings.collectionViewMode);
+    if (nextViewMode !== viewMode) {
+      viewMode = nextViewMode;
       grid.dataset.viewMode = viewMode;
       if (isVisible()) {
         render();
@@ -494,7 +546,7 @@ export function createGalleryPresenter({
 
     const columns = settings[columnsKey][viewMode];
     if (grid.style.getPropertyValue("--collection-grid-columns") !== String(columns)) {
-      grid.style.setProperty("--collection-grid-columns", String(columns));
+      syncColumns();
       activeDayVirtualizer?.relayout(columns);
     }
 

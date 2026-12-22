@@ -260,6 +260,17 @@
               >
                 <img src="/icons/rings.svg" alt="" />
               </button>
+
+              <button
+                class="collection-view-option"
+                id="collectionViewCalendarButton"
+                type="button"
+                aria-label="Afficher le calendrier des couleurs"
+                data-i18n-aria-label="collection.view.calendarAria"
+                aria-pressed="false"
+              >
+                <img src="/icons/calendar.svg" alt="" />
+              </button>
             </div>
           </div>
 
@@ -549,6 +560,29 @@
         </div>
       </div>
     </shared-panel>
+
+    <!-- The back of a catch, up close, to write on. note-editor.js saves on
+         every way out. -->
+    <dialog
+      class="catch-note-dialog"
+      id="catchNoteDialog"
+      aria-label="Note au dos de la capture"
+      data-i18n-aria-label="viewer.note.label"
+    >
+      <form method="dialog">
+        <textarea
+          id="catchNoteInput"
+          rows="5"
+          maxlength="160"
+          enterkeyhint="done"
+          placeholder="Écrire une note"
+          aria-label="Note au dos de la capture"
+          data-i18n-placeholder="viewer.note.placeholder"
+          data-i18n-aria-label="viewer.note.label"
+        ></textarea>
+        <button type="submit" data-i18n="viewer.note.done">Terminé</button>
+      </form>
+    </dialog>
 
     <!-- Community Gallery Panel: the public catches, drawn like the collection.
          It slides in from the left, the collection from the right. -->

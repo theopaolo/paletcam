@@ -1,3 +1,4 @@
+import { getIntlLocale } from "../../i18n.js";
 import { toColorNameHex } from "../color-name-api.js";
 import { toRgbCss } from "../color-format.js";
 import { embedPaletteMetadata } from "./palette-image-metadata.js";
@@ -215,22 +216,57 @@ function createStripesFace(versoData) {
   return fragment;
 }
 
+/** "14 septembre 2026", signed under a note. */
+function formatNoteDate(timestamp) {
+  const date = new Date(timestamp);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : new Intl.DateTimeFormat(getIntlLocale(), { dateStyle: "long" }).format(date);
+}
+
+/** The foot of the card: the note and its date, or an invitation to write one. */
+function createVersoNote(palette, notePrompt) {
+  const foot = document.createElement("div");
+  foot.className = "palette-verso-note";
+
+  const text = document.createElement("p");
+  text.textContent = palette.note || notePrompt;
+  foot.appendChild(text);
+
+  if (palette.note) {
+    const date = document.createElement("time");
+    date.textContent = formatNoteDate(palette.timestamp);
+    foot.appendChild(date);
+  } else {
+    foot.classList.add("is-empty");
+  }
+  return foot;
+}
+
 /**
  * @param {Palette} palette
  * @param {string[]} [names]
+ * @param {{notePrompt?: string}} [options] `notePrompt` fills the foot of a
+ *   card without a note, where the note can be written.
  * @returns {HTMLElement | null}
  */
-export function createPaletteVersoElement(palette, names = []) {
+export function createPaletteVersoElement(palette, names = [], { notePrompt = "" } = {}) {
   const versoData = getPaletteVersoData(palette, names);
   if (!versoData) {
     return null;
   }
 
   const verso = document.createElement("div");
-  verso.className = `palette-verso palette-verso--${versoData.layout}`;
-  verso.appendChild(
+  verso.className = "palette-verso";
+  const face = document.createElement("div");
+  face.className = `palette-verso-face palette-verso-face--${versoData.layout}`;
+  face.appendChild(
     versoData.layout === "plate" ? createPlateFace(versoData) : createStripesFace(versoData),
   );
+  verso.appendChild(face);
+  if (palette.note || notePrompt) {
+    verso.appendChild(createVersoNote(palette, notePrompt));
+  }
   return verso;
 }
 
@@ -261,14 +297,16 @@ function drawEntryName(context, entry, x, baselineY, nameSize) {
 }
 
 /* Mirrors .palette-verso-plate / .palette-verso-caption: plate inset
-   10% 9% 46%, caption inset 5% side / 4% bottom, centered rows separated by
-   hairlines, the whole caption anchored to the bottom of the card. */
-function drawPlateExport(context, versoData) {
+   10% 9% 46% (4% 9% 54% above a note), caption inset 5% side / 4% bottom, centered rows separated by
+   hairlines, the whole caption anchored to the bottom of the face. `height` is
+   what the note leaves of the card. */
+function drawPlateExport(context, versoData, height) {
   const s = EXPORT_SCALE;
   const plateX = 0.09 * EXPORT_WIDTH;
-  const plateY = 0.1 * EXPORT_HEIGHT;
+  const hasNote = height < EXPORT_HEIGHT;
+  const plateY = (hasNote ? 0.04 : 0.1) * height;
   const plateW = 0.82 * EXPORT_WIDTH;
-  const plateH = 0.44 * EXPORT_HEIGHT;
+  const plateH = (hasNote ? 0.42 : 0.44) * height;
   const blocks = PLATE_BLOCKS[versoData.entries.length];
 
   versoData.entries.forEach((entry, index) => {
@@ -296,7 +334,7 @@ function drawPlateExport(context, versoData) {
     captionRows.length * rowHeight + (captionRows.length - 1) * (hairline + gap * 2);
   /* Pair columns: 1fr 1px 1fr with a 0.5rem gap, like .palette-verso-pair. */
   const pairColumn = (captionWidth - hairline - 8 * s * 2) / 2;
-  let cursorY = EXPORT_HEIGHT - 0.04 * EXPORT_HEIGHT - captionHeight;
+  let cursorY = height - 0.04 * height - captionHeight;
 
   const drawEntry = (entry, x) => {
     drawEntryName(context, entry, x, cursorY + nameSize * NAME_BASELINE_RATIO, nameSize);
@@ -323,9 +361,9 @@ function drawPlateExport(context, versoData) {
   });
 }
 
-/* Mirrors .palette-verso--stripes: a padded band of gapless stripes that
+/* Mirrors .palette-verso-face--stripes: a padded band of gapless stripes that
    flexes to fill whatever the content-sized caption leaves. */
-function drawStripesExport(context, versoData) {
+function drawStripesExport(context, versoData, height) {
   const s = EXPORT_SCALE;
   const bandPadding = 16 * s;
   const captionPadding = 16 * s;
@@ -340,7 +378,7 @@ function drawStripesExport(context, versoData) {
     captionPadding * 2 +
     rowCount * (nameSize + rowPaddingBottom) +
     (rowCount - 1) * (hairline + rowGap);
-  const bandHeight = EXPORT_HEIGHT - captionHeight;
+  const bandHeight = height - captionHeight;
   const bandWidth = EXPORT_WIDTH - bandPadding * 2;
 
   let stripeX = bandPadding;
@@ -373,6 +411,79 @@ function drawStripesExport(context, versoData) {
 }
 
 /**
+ * Greedy line breaking for canvas text. A word wider than a line is cut, which
+ * also covers scripts written without spaces.
+ * @param {string} text
+ * @param {number} maxWidth
+ * @param {(text: string) => number} measure
+ * @returns {string[]}
+ */
+export function wrapNoteLines(text, maxWidth, measure) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (measure(candidate) <= maxWidth) {
+      line = candidate;
+      continue;
+    }
+    if (line) {
+      lines.push(line);
+    }
+    line = "";
+    for (const character of word) {
+      if (line && measure(line + character) > maxWidth) {
+        lines.push(line);
+        line = "";
+      }
+      line += character;
+    }
+  }
+  if (line) {
+    lines.push(line);
+  }
+  return lines;
+}
+
+/* Mirrors .palette-verso-note: a hairline, the note, its date.
+   @returns the height the note takes at the foot of the card */
+function drawNoteExport(context, palette) {
+  const s = EXPORT_SCALE;
+  const paddingX = 16 * s;
+  const paddingY = 12 * s;
+  const noteSize = 14 * s;
+  const noteLineHeight = 18.2 * s;
+  const dateSize = 10 * s;
+  const gap = 4 * s;
+  const width = EXPORT_WIDTH - paddingX * 2;
+
+  context.textAlign = "left";
+  context.font = `400 ${noteSize}px SNPro, sans-serif`;
+  const lines = wrapNoteLines(palette.note, width, (text) => context.measureText(text).width);
+  const height = paddingY * 2 + lines.length * noteLineHeight + gap + dateSize;
+  const top = EXPORT_HEIGHT - height;
+
+  context.fillStyle = VERSO_HAIRLINE;
+  context.fillRect(paddingX, top, width, 1 * s);
+
+  context.fillStyle = VERSO_INK;
+  const firstBaseline =
+    top + paddingY + (noteLineHeight - noteSize) / 2 + noteSize * NAME_BASELINE_RATIO;
+  lines.forEach((line, index) => {
+    context.fillText(line, paddingX, firstBaseline + index * noteLineHeight);
+  });
+
+  context.fillStyle = VERSO_MUTED;
+  context.font = `400 ${dateSize}px SNPro, sans-serif`;
+  context.fillText(
+    formatNoteDate(palette.timestamp),
+    paddingX,
+    EXPORT_HEIGHT - paddingY - dateSize * (1 - NAME_BASELINE_RATIO),
+  );
+  return height;
+}
+
+/**
  * @param {Palette} palette
  * @param {string[]} [names]
  * @returns {Promise<Blob | null>}
@@ -388,6 +499,7 @@ export async function renderPaletteVersoBlob(palette, names = []) {
       await Promise.all([
         document.fonts.load(`600 ${14 * EXPORT_SCALE}px SNPro`),
         document.fonts.load(`600 ${12 * EXPORT_SCALE}px SNPro`),
+        document.fonts.load(`400 ${14 * EXPORT_SCALE}px SNPro`),
       ]);
     } catch (_error) {
       // Export falls back to the generic sans-serif stack.
@@ -406,10 +518,11 @@ export async function renderPaletteVersoBlob(palette, names = []) {
   context.fillRect(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT);
   context.textBaseline = "alphabetic";
 
+  const faceHeight = EXPORT_HEIGHT - (palette.note ? drawNoteExport(context, palette) : 0);
   if (versoData.layout === "plate") {
-    drawPlateExport(context, versoData);
+    drawPlateExport(context, versoData, faceHeight);
   } else {
-    drawStripesExport(context, versoData);
+    drawStripesExport(context, versoData, faceHeight);
   }
 
   const blob = await new Promise((resolve) => {

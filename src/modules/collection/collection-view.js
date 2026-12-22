@@ -8,6 +8,7 @@
  * @property {HTMLElement | null} viewSwatchButton
  * @property {HTMLElement | null} viewSpectrumButton
  * @property {HTMLElement | null} viewRingsButton
+ * @property {HTMLElement | null} viewCalendarButton
  * @property {HTMLElement | null} filterPublishedButton
  * @property {HTMLElement | null} filterFavoritesButton
  * @property {HTMLElement | null} filterColorButton
@@ -33,6 +34,7 @@ export function createCollectionView(documentRef) {
     viewSwatchButton: documentRef.getElementById("collectionViewSwatchButton"),
     viewSpectrumButton: documentRef.getElementById("collectionViewSpectrumButton"),
     viewRingsButton: documentRef.getElementById("collectionViewRingsButton"),
+    viewCalendarButton: documentRef.getElementById("collectionViewCalendarButton"),
     filterPublishedButton: documentRef.getElementById("collectionFilterPublishedButton"),
     filterFavoritesButton: documentRef.getElementById("collectionFilterFavoritesButton"),
     filterColorButton: documentRef.getElementById("collectionFilterColorButton"),

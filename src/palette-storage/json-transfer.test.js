@@ -324,6 +324,29 @@ describe("palette-storage/json-transfer", () => {
     expect(palettes[0].photoBlob.size).toBe(23);
   });
 
+  test("carries a note through a file and refuses one that is not text", async () => {
+    const importNote = (note) =>
+      deserializePalettesFromImport(
+        JSON.stringify({
+          version: 2,
+          palettes: [
+            {
+              timestamp: "2026-09-14T08:00:00.000Z",
+              colors: [{ r: 1, g: 2, b: 3 }],
+              photoBlob: JPEG_DATA_URL,
+              note,
+            },
+          ],
+        }),
+      );
+
+    const [palette] = await importNote("Lisbon, our last morning");
+    expect(palette.note).toBe("Lisbon, our last morning");
+    const exported = JSON.parse(await serializePalettesForExport([palette]));
+    expect(exported.palettes[0].note).toBe("Lisbon, our last morning");
+    await expect(importNote(42)).rejects.toThrow("Invalid note");
+  });
+
   test("constructs an allowlisted normalized palette without persisting unexpected fields", async () => {
     const [palette] = await deserializePalettesFromImport(
       JSON.stringify({

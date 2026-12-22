@@ -47,6 +47,7 @@ describe("collection view factory", () => {
       "collectionViewSwatchButton",
       "collectionViewSpectrumButton",
       "collectionViewRingsButton",
+      "collectionViewCalendarButton",
       "collectionFilterPublishedButton",
       "collectionFilterFavoritesButton",
       "collectionFilterColorButton",

@@ -106,6 +106,7 @@ describe("app-settings collectionViewMode", () => {
     expect(module.getAppSettings().collectionColumns).toEqual({
       grid: 2,
       bands: 1,
+      calendar: 1,
       swatch: 5,
       spectrum: 4,
       rings: 4,
@@ -127,6 +128,7 @@ describe("app-settings collectionViewMode", () => {
     expect(module.getAppSettings().communityColumns).toEqual({
       grid: 1,
       bands: 1,
+      calendar: 1,
       swatch: 3,
       spectrum: 3,
       rings: 3,

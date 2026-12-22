@@ -115,9 +115,13 @@ export async function applyRemotePaletteState(
     if (!row || (row.backupDirtyAt ?? null) !== expectedDirtyAt) {
       return false;
     }
+    const fields = pickSyncedPaletteFields(remotePalette);
+    // An app version without notes wrote that copy. The note stays here and
+    // goes back up, or the server would keep a version that lost it.
+    const mustRestoreNote = Boolean(row.note) && fields.note === undefined;
     await db.palettes.update(paletteId, {
-      ...pickSyncedPaletteFields(remotePalette),
-      backupDirtyAt: null,
+      ...fields,
+      backupDirtyAt: mustRestoreNote ? new Date().toISOString() : null,
       backupRemoteHash: normalizeBackupRemoteHash(remoteHash),
     });
     return true;

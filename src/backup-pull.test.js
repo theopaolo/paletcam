@@ -100,6 +100,17 @@ describe("duplicate winner", () => {
     expect(losers.map((member) => member.uid)).toEqual(["uid-b"]);
     expect(fields.favoritedAt).toBe("2026-08-02T00:00:00.000Z");
   });
+
+  test("keeps a note written on a copy that supplies neither uid nor state", async () => {
+    const { module } = await loadPull();
+    const { fields } = module.chooseDuplicateWinner([
+      { uid: "uid-a", palette: { favoritedAt: "2026-08-02T00:00:00.000Z" } },
+      { uid: "uid-b", palette: { favoritedAt: null, note: "Lisbon" } },
+    ]);
+
+    expect(fields.favoritedAt).toBe("2026-08-02T00:00:00.000Z");
+    expect(fields.note).toBe("Lisbon");
+  });
 });
 
 describe("backup pull", () => {

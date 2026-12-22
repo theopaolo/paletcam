@@ -78,6 +78,8 @@ interface Palette {
   lastModerationCheckAt: string | null;
   /** ISO timestamp of when the capture was starred, or `null` when it is not a favourite. */
   favoritedAt: string | null;
+  /** What the user wrote on the back. Absent on a copy that has never held a note, `null` once erased. */
+  note?: string | null;
   /** Stable identity on the private backup server; assigned at creation, backfilled by the v9 migration. */
   backupUid?: string | null;
   /** ISO timestamp of the last change awaiting backup upload, or `null` when clean (indexed like `favoritedAt`). */
@@ -149,7 +151,7 @@ type CopyMode = "rgb" | "hex" | "hsl";
 // ---------------------------------------------------------------------------
 
 type CaptureMode = "palette" | "ral";
-type CollectionViewMode = "grid" | "bands" | "swatch" | "spectrum" | "rings";
+type CollectionViewMode = "grid" | "bands" | "swatch" | "spectrum" | "rings" | "calendar";
 type PaletteAnalysisProfile = "expressive" | "perceptual" | "custom";
 
 type PaletteExtractionAlgorithm = "grid" | "median-cut";
@@ -699,6 +701,8 @@ interface PaletteViewerOpenOptions {
   onPublish?: (palette: Palette) => void | Promise<void>;
   onDelete?: (palette: Palette) => void | Promise<void>;
   onToggleFavorite?: (palette: Palette) => unknown;
+  /** Makes the back of the catch writable. Resolves to `false` when the note could not be saved. */
+  onSaveNote?: (palette: Palette, note: string) => Promise<boolean>;
   getPublishAction?: (palette: Palette) => PublicationAction;
   getPublicationMeta?: (palette: Palette) => PublicationMeta | null;
   canShare?: (palette: Palette) => boolean;

@@ -16,6 +16,7 @@ import {
   getPaletteIdOrThrow,
   normalizeIsoString,
   normalizeModerationStatus,
+  normalizePaletteNote,
   normalizeRemoteCatchId,
   normalizeRemoteOwnerAccountKey,
   normalizeStoredPaletteRecord,
@@ -380,6 +381,31 @@ export async function setPaletteFavorites(paletteIds, isFavorite) {
       includeClientLog: false,
     });
     throw new Error("Unable to update palette favorites.", { cause: error });
+  }
+}
+
+/**
+ * Writes, replaces or erases the note on the back of a palette.
+ * @param {number | string} id
+ * @param {string} text
+ * @returns {Promise<string | null>} the note as stored
+ */
+export async function setPaletteNote(id, text) {
+  const paletteId = getPaletteIdOrThrow(id);
+  const note = normalizePaletteNote(text);
+
+  try {
+    const updatedCount = await db.palettes.update(paletteId, {
+      note,
+      backupDirtyAt: new Date().toISOString(),
+    });
+    if (updatedCount !== 1) {
+      throw new PaletteRecordMissingError(paletteId);
+    }
+    return note;
+  } catch (error) {
+    recordIndexedDbFailure("update", error);
+    throw new Error("Unable to save the palette note.", { cause: error });
   }
 }
 

@@ -39,6 +39,7 @@ import {
 import { createCollectionViewerCoordinator } from "./modules/collection/collection-viewer-coordinator.js";
 import { createDeletionSettlementCoordinator } from "./modules/collection/deletion-settlement-coordinator.js";
 import { createGalleryPresenter } from "./modules/collection/gallery-presenter.js";
+import { groupPalettesByDay } from "./modules/collection/grouping.js";
 import { createModerationSyncController } from "./modules/collection/moderation-sync-controller.js";
 import { createPaletteOutputCommands } from "./modules/collection/palette-output-commands.js";
 import {
@@ -70,7 +71,12 @@ import {
 } from "./modules/panels/panel-manager.js";
 import { dismissToast, showToast, showUndoToast } from "./modules/toast-ui.js";
 import { detentFeedback } from "./modules/ui-feedback.js";
-import { deletePalette, getSavedPalettes, setPaletteFavorites } from "./palette-storage.js";
+import {
+  deletePalette,
+  getSavedPalettes,
+  setPaletteFavorites,
+  setPaletteNote,
+} from "./palette-storage.js";
 import { requestBackupFlush } from "./backup-service.js";
 
 const collectionView = createCollectionView(document);
@@ -83,6 +89,7 @@ const {
   viewSwatchButton: collectionViewSwatchButton,
   viewSpectrumButton: collectionViewSpectrumButton,
   viewRingsButton: collectionViewRingsButton,
+  viewCalendarButton: collectionViewCalendarButton,
   filterPublishedButton: collectionFilterPublishedButton,
   filterFavoritesButton: collectionFilterFavoritesButton,
   filterColorButton: collectionFilterColorButton,
@@ -122,6 +129,7 @@ const collectionViewOptions = [
   { mode: "swatch", button: collectionViewSwatchButton },
   { mode: "spectrum", button: collectionViewSpectrumButton },
   { mode: "rings", button: collectionViewRingsButton },
+  { mode: "calendar", button: collectionViewCalendarButton },
 ];
 let longPressTimer = null;
 let longPressStartPos = null;
@@ -208,6 +216,7 @@ const galleryPresenter = createGalleryPresenter({
   getEmptyMessage: () =>
     collectionFilters.hasActive() ? t("collection.emptyFiltered") : t("collection.empty"),
   getCardOptions: () => ({ onOpenViewer: openCollectionPaletteViewer }),
+  onOpenDay: openCollectionDay,
   onCardMount: applyCardSelectionState,
   syncChrome: syncCollectionPanelChrome,
   afterRender: ({ isEmpty }) => {
@@ -722,7 +731,41 @@ async function handleToggleFavorite(paletteId, isFavorite) {
   return commitPaletteFavorites([numericPaletteId], isFavorite);
 }
 
-async function openCollectionPaletteViewer(paletteId, returnFocusTarget = null) {
+/**
+ * Updates the record the viewer holds and, when a sync reloaded the collection
+ * under an open viewer, the one that replaced it.
+ * @param {Palette} palette @param {string} text
+ */
+async function handleSaveNote(palette, text) {
+  try {
+    const note = await setPaletteNote(palette.id, text);
+    for (const record of [palette, ...currentPalettes]) {
+      if (record.id === palette.id) {
+        record.note = note;
+      }
+    }
+    requestBackupFlush();
+    return true;
+  } catch (error) {
+    reportAppError(error, { logMessage: "Failed to save palette note." });
+    showToast(
+      t("collection.note.failed"),
+      createErrorToastOptions(error, { variant: "error", duration: 2500 }),
+    );
+    return false;
+  }
+}
+
+/**
+ * @param {number} paletteId
+ * @param {HTMLElement | null} [returnFocusTarget]
+ * @param {() => Palette[]} [getViewerPalettes] What the viewer swipes through.
+ */
+async function openCollectionPaletteViewer(
+  paletteId,
+  returnFocusTarget = null,
+  getViewerPalettes = galleryPresenter.getViewerPalettes,
+) {
   if (selectionState.isActive()) {
     return;
   }
@@ -730,7 +773,6 @@ async function openCollectionPaletteViewer(paletteId, returnFocusTarget = null) 
   // The spectrum shows colors, not photos: its viewer swipes in wall order and
   // every catch lands on the verso, the color details.
   const isSpectrum = galleryPresenter.isSpectrum();
-  const getViewerPalettes = galleryPresenter.getViewerPalettes;
   const viewerPalettes = getViewerPalettes();
   const initialIndex = viewerPalettes.findIndex((palette) => palette.id === paletteId);
   if (initialIndex < 0) {
@@ -760,6 +802,7 @@ async function openCollectionPaletteViewer(paletteId, returnFocusTarget = null) 
         onDelete: handleDeletePalette,
         onToggleFavorite: (palette) =>
           handleToggleFavorite(palette.id, !isPaletteFavorite(palette)),
+        onSaveNote: handleSaveNote,
       },
       {
         canOpen: () =>
@@ -772,6 +815,19 @@ async function openCollectionPaletteViewer(paletteId, returnFocusTarget = null) 
     }
     reportAppError(error, { logMessage: "Failed to load palette viewer." });
     showToast(t("collection.loadErrorToast"), { variant: "error", duration: 1800 });
+  }
+}
+
+/**
+ * Opens the photos of one calendar day; the viewer swipes through that day only.
+ * @param {string} dayKey @param {HTMLElement} cell
+ */
+function openCollectionDay(dayKey, cell) {
+  const getDayPalettes = () =>
+    groupPalettesByDay(getDisplayPalettes()).find((day) => day.key === dayKey)?.palettes ?? [];
+  const [palette] = getDayPalettes();
+  if (palette) {
+    void openCollectionPaletteViewer(palette.id, cell, getDayPalettes);
   }
 }
 
@@ -1074,6 +1130,7 @@ export async function openDirectPaletteViewer(paletteId) {
       onExportVerso: handleExportPaletteVerso,
       onPublish: (p) => handlePublishPalette(p, getPalettePublicationAction(p)),
       onDelete: handleDeletePalette,
+      onSaveNote: handleSaveNote,
     },
     {
       canOpen: () =>

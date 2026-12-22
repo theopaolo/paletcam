@@ -12,14 +12,15 @@ const HYBRID_STRENGTH_RANGE = { min: 0, max: 1 };
 const HYBRID_TONE_RANGE = { min: 0, max: 1 };
 const VALID_NEUTRAL_BALANCES = new Set(["color", "balanced", "neutrals"]);
 /** Bands and rings are switched off, and index.html hides their buttons. */
-const VALID_COLLECTION_VIEW_MODES = new Set(["grid", "swatch", "spectrum"]);
-/** Zoom steps of each collection view, in cards per row. */
+const VALID_COLLECTION_VIEW_MODES = new Set(["grid", "swatch", "spectrum", "calendar"]);
+/** Zoom steps of each collection view, in cards per row, months for the calendar. */
 export const COLLECTION_COLUMN_RANGES = Object.freeze({
   grid: Object.freeze({ min: 1, max: 4, initial: 2 }),
   bands: Object.freeze({ min: 1, max: 3, initial: 1 }),
   swatch: Object.freeze({ min: 3, max: 6, initial: 4 }),
   spectrum: Object.freeze({ min: 3, max: 6, initial: 4 }),
   rings: Object.freeze({ min: 3, max: 6, initial: 4 }),
+  calendar: Object.freeze({ min: 1, max: 3, initial: 1 }),
 });
 const VALID_LOCALES = new Set(["fr", "en"]);
 const DEFAULT_POLAROID_FOOTER_LABEL = "colorcatchers.co";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { getPaletteVersoData } from "./palette-verso.js";
+import { getPaletteVersoData, wrapNoteLines } from "./palette-verso.js";
 
 function createPalette(colors) {
   return {
@@ -94,5 +94,21 @@ describe("getPaletteVersoData", () => {
     expect(versoData.entries[0].name).toBe("Fire Engine");
     expect(versoData.entries[1].name).toBe("#00FF00");
     expect(versoData.entries[2].rgbLabel).toBe("RGB(0,0,255)");
+  });
+});
+
+describe("wrapNoteLines", () => {
+  const measure = (text) => text.length;
+
+  test("breaks between words", () => {
+    expect(wrapNoteLines("our last morning before", 8, measure)).toEqual([
+      "our last",
+      "morning",
+      "before",
+    ]);
+  });
+
+  test("cuts a word wider than a line and keeps every character", () => {
+    expect(wrapNoteLines("a abcdefghij k", 4, measure)).toEqual(["a", "abcd", "efgh", "ij k"]);
   });
 });

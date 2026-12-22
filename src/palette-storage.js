@@ -9,6 +9,7 @@ export {
   getSavedPalettes,
   savePalette,
   setPaletteFavorites,
+  setPaletteNote,
   updatePaletteRemoteState,
 } from "./palette-storage/core.js";
 export { deletePalette } from "./palette-storage/deletion.js";

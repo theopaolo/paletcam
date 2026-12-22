@@ -7,6 +7,7 @@ import {
   PALETTE_BACKUP_INTEGRITY_ERROR_CODE,
   PALETTE_BACKUP_SIZE_LIMIT_ERROR_CODE,
 } from "./backup-error-codes.js";
+import { normalizePaletteNote } from "./records.js";
 
 export {
   PALETTE_BACKUP_INTEGRITY_ERROR_CODE,
@@ -594,6 +595,11 @@ function normalizeImportedPalette(entry, { maxPhotoBytes, maxPhotoPixels }) {
   normalizeOptionalIsoString(entry.moderationUpdatedAt, "moderation update date");
   normalizeOptionalIsoString(entry.lastModerationCheckAt, "moderation check date");
 
+  if (entry.note !== undefined && entry.note !== null && typeof entry.note !== "string") {
+    throw new Error("Invalid note in palette backup.");
+  }
+  const note = normalizePaletteNote(entry.note);
+
   const polaroidRenderSettings = entry.polaroidRenderSettings ?? null;
   if (
     polaroidRenderSettings !== null &&
@@ -625,6 +631,7 @@ function normalizeImportedPalette(entry, { maxPhotoBytes, maxPhotoPixels }) {
               ? { showColorNames: polaroidRenderSettings.showColorNames }
               : {}),
           },
+    ...(note ? { note } : {}),
     // Favourites are a device-local shortlist, not part of the capture. They are
     // neither written to a backup nor read back from one, so importing the same
     // file on another device never disturbs the favourites already there.

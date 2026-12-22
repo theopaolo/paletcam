@@ -259,6 +259,31 @@ describe("backup ledger", () => {
     expect(paletteRows.get(2).favoritedAt).toBeUndefined();
   });
 
+  test("a version without notes never erases one, a note erased elsewhere goes", async () => {
+    const { module, paletteRows } = await loadLedgerModule({
+      palettes: [
+        createValidPaletteRow(1, { backupDirtyAt: null, note: "Lisbon" }),
+        createValidPaletteRow(2, { backupDirtyAt: null, note: "Porto" }),
+      ],
+    });
+    const apply = (id, remotePalette) =>
+      module.applyRemotePaletteState(id, {
+        expectedDirtyAt: null,
+        remotePalette,
+        remoteHash: "c".repeat(64),
+      });
+
+    await apply(1, { favoritedAt: null });
+    await apply(2, { favoritedAt: null, note: null });
+
+    // The kept note is queued so the server gets it back.
+    expect(paletteRows.get(1)).toMatchObject({
+      note: "Lisbon",
+      backupDirtyAt: expect.any(String),
+    });
+    expect(paletteRows.get(2)).toMatchObject({ note: null, backupDirtyAt: null });
+  });
+
   test("a remote delete removes only clean rows still at the version this device saw", async () => {
     const seenHash = "a".repeat(64);
     const { deletedAssetIds, module, paletteRows } = await loadLedgerModule({

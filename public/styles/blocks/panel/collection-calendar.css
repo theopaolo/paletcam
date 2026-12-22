@@ -1,0 +1,101 @@
+/* Calendar view: a square per day, painted with the colors caught that day.
+   --collection-grid-columns is the number of months per row. */
+
+.collection-calendar {
+  display: grid;
+  grid-template-columns: repeat(var(--collection-grid-columns, 1), minmax(0, 1fr));
+  gap: var(--space-24) var(--space-16);
+  align-items: start;
+}
+
+.calendar-month-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-8);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.calendar-month-count {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.calendar-weekday {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+.calendar-day {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: start;
+  margin: 0;
+  padding: var(--space-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+span.calendar-day {
+  opacity: 0.5;
+}
+
+button.calendar-day {
+  appearance: none;
+  color: var(--color-text-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.calendar-day.is-light {
+  color: var(--color-surface-ink);
+}
+
+button.calendar-day:active {
+  scale: 0.94;
+}
+
+/* Two or three months per row: the numbers no longer fit, the colors remain. */
+.collection-grid:not([data-columns="1"]) .calendar-month {
+  cursor: pointer;
+}
+
+.collection-grid:not([data-columns="1"]) .calendar-month-header {
+  font-size: var(--font-size-sm);
+}
+
+.collection-grid:not([data-columns="1"]) :is(.calendar-month-count, .calendar-weekday) {
+  display: none;
+}
+
+.collection-grid:not([data-columns="1"]) .calendar-days {
+  gap: 1px;
+}
+
+.collection-grid:not([data-columns="1"]) .calendar-day {
+  padding: 0;
+  font-size: 0;
+}
+
+.collection-grid:not([data-columns="1"]) span.calendar-day {
+  background: var(--color-surface-control);
+}

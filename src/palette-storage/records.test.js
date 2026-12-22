@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import {
   createPaletteMetadataRecord,
+  normalizePaletteNote,
   normalizeStoredPaletteRecord,
   parseStoredPaletteMetadataRecord,
+  pickSyncedPaletteFields,
 } from "./records.js";
 
 test("stored palette normalization allowlists persisted fields", () => {
@@ -211,4 +213,20 @@ test("stored palette parser rejects rows with corrupt backup ledger fields", () 
   expect(parseStoredPaletteMetadataRecord({ ...base, backupUid: 42 })).toBeNull();
   expect(parseStoredPaletteMetadataRecord({ ...base, backupDirtyAt: "not-a-date" })).toBeNull();
   expect(parseStoredPaletteMetadataRecord({ ...base, backupUploadedAt: false })).toBeNull();
+});
+
+test("a note is one trimmed, bounded paragraph and an empty one reads as null", () => {
+  expect(normalizePaletteNote("  Lisbon,\n\nour last   morning ")).toBe("Lisbon, our last morning");
+  expect(normalizePaletteNote(" \n ")).toBeNull();
+  expect(normalizePaletteNote(42)).toBeNull();
+  expect(normalizePaletteNote(`${"a".repeat(159)}🎨🎨`)).toBe(`${"a".repeat(159)}🎨`);
+});
+
+test("a row that never held a note stays distinct from one whose note was erased", () => {
+  const row = { id: 15, timestamp: "2026-09-14T08:00:00.000Z", colors: [{ r: 1, g: 2, b: 3 }] };
+
+  expect(parseStoredPaletteMetadataRecord(row)).not.toHaveProperty("note");
+  expect(pickSyncedPaletteFields(row)).not.toHaveProperty("note");
+  expect(parseStoredPaletteMetadataRecord({ ...row, note: null })?.note).toBeNull();
+  expect(pickSyncedPaletteFields({ ...row, note: "Lisbon" }).note).toBe("Lisbon");
 });

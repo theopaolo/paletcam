@@ -9,6 +9,7 @@ import {
 } from "../panels/panel-manager.js";
 import { isPaletteFavorite } from "./collection-filter.js";
 import { FAVORITE_ICON_MARKUP } from "./favorite-icon.js";
+import { openNoteEditor } from "./note-editor.js";
 import { getPalettePreviewDebugInfo } from "./palette-preview-assets.js";
 import { runSessionBoundAction } from "./session-bound-action.js";
 
@@ -422,12 +423,14 @@ function canPaletteFlip(palette) {
   return !isRalCapture(palette) && Array.isArray(palette?.colors) && palette.colors.length >= 2;
 }
 
-async function buildSlideVerso(slideState, palette) {
-  if (slideState.versoBuildState !== "idle") {
+async function buildSlideVerso(slideState) {
+  const palette = activeSession?.palettes[slideState.index];
+  if (!palette || slideState.versoBuildState !== "idle") {
     return;
   }
 
   slideState.versoBuildState = "building";
+  slideState.versoNote = palette.note;
   let names = [];
   let createPaletteVersoElement;
   try {
@@ -445,11 +448,30 @@ async function buildSlideVerso(slideState, palette) {
     return;
   }
 
-  const verso = createPaletteVersoElement?.(palette, names);
+  const verso = createPaletteVersoElement?.(palette, names, {
+    notePrompt: canWriteNote() ? t("viewer.note.placeholder") : "",
+  });
   if (verso) {
     slideState.versoFace.replaceChildren(verso);
   }
   slideState.versoBuildState = "built";
+}
+
+function canWriteNote() {
+  return typeof activeSession?.onSaveNote === "function";
+}
+
+function editSlideNote(slideState) {
+  const session = activeSession;
+  const palette = session.palettes[slideState.index];
+  openNoteEditor(palette.note ?? "", async (text) => {
+    const isSaved = await session.onSaveNote(palette, text);
+    if (isSaved && slideState.versoBuildState !== "disposed") {
+      slideState.versoBuildState = "idle";
+      void buildSlideVerso(slideState);
+    }
+    return isSaved;
+  });
 }
 
 /* Restart the dip that pulls the card back while it turns; dropping the class
@@ -510,6 +532,8 @@ function createSlideState(palette, index) {
     status,
     isFlipped: false,
     versoBuildState: canPaletteFlip(palette) ? "idle" : "unavailable",
+    /** @type {string | null | undefined} the note on the built verso */
+    versoNote: undefined,
     loadState: canLoadPreview(palette) ? "idle" : "unavailable",
     requestId: 0,
     /** @type {(() => void) | null} set only when the palette has a verso */
@@ -520,12 +544,19 @@ function createSlideState(palette, index) {
     slideState.toggleFlip = () => {
       flip.classList.remove("is-peeking");
       playFlipDip(flip);
-      void buildSlideVerso(slideState, palette);
+      void buildSlideVerso(slideState);
       setSlideFlipped(slideState, !slideState.isFlipped);
     };
-    flip.addEventListener("click", slideState.toggleFlip);
+    flip.addEventListener("click", (event) => {
+      const target = /** @type {Element} */ (event.target);
+      if (canWriteNote() && target.closest?.(".palette-verso-note")) {
+        editSlideNote(slideState);
+        return;
+      }
+      slideState.toggleFlip?.();
+    });
     if (activeSession?.startOnVerso) {
-      void buildSlideVerso(slideState, palette);
+      void buildSlideVerso(slideState);
       setSlideFlipped(slideState, true);
     }
   } else {
@@ -682,8 +713,7 @@ function syncSlideCopy() {
 function warmActiveVerso() {
   const session = activeSession;
   const slideState = getActiveSlideState();
-  const palette = getActivePalette();
-  if (!slideState || !palette || slideState.versoBuildState !== "idle") {
+  if (slideState?.versoBuildState !== "idle") {
     return;
   }
 
@@ -692,7 +722,7 @@ function warmActiveVerso() {
       return;
     }
 
-    void buildSlideVerso(slideState, palette);
+    void buildSlideVerso(slideState);
   };
 
   if (typeof window.requestIdleCallback === "function") {
@@ -861,6 +891,10 @@ function syncSessionPalettes({
     if (slideState && (slideState.index === index || slideState.loadState !== "loading")) {
       slideState.index = index;
       slideState.slide.dataset.index = String(index);
+      // Another device may have rewritten the note on a verso already built.
+      if (slideState.versoBuildState === "built" && slideState.versoNote !== palette.note) {
+        slideState.versoBuildState = "idle";
+      }
       keptStates.set(index, slideState);
       previousStatesByPaletteId.delete(palette.id);
     }
@@ -1081,6 +1115,7 @@ export function openPaletteViewerOverlay({
   onPublish,
   onDelete,
   onToggleFavorite,
+  onSaveNote,
   getPublishAction,
   getPublicationMeta,
   canShare,
@@ -1123,6 +1158,7 @@ export function openPaletteViewerOverlay({
     onPublish,
     onDelete,
     onToggleFavorite,
+    onSaveNote,
     getPublishAction,
     getPublicationMeta,
     canShare,

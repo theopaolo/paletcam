@@ -101,6 +101,7 @@ function createImportedMetadata(palette, fallbackRenderSettings) {
     // import contract), so they get a fresh dirty backup identity; the cloud
     // restore path passes both through to keep the palette's server identity.
     favoritedAt: paletteMetadata.favoritedAt ?? null,
+    note: paletteMetadata.note,
     backupUid: paletteMetadata.backupUid ?? null,
     hasPhotoAsset: true,
   });

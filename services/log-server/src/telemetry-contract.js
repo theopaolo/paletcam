@@ -198,6 +198,10 @@ const EVENT_FIELDS = Object.freeze({
     errorCode: "error-code",
     errorName: "error-name",
   },
+  "Failed to save palette note.": {
+    errorCode: "error-code",
+    errorName: "error-name",
+  },
   "Failed to update palette publication in bulk.": {
     action: "publication-action",
     errorCode: "error-code",

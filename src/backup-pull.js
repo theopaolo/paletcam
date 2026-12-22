@@ -56,7 +56,8 @@ function compareUids(left, right) {
  * Picks one survivor among copies of the same capture. The lowest uid wins on
  * every device, so devices that dedupe at the same time never delete each
  * other's survivor. The state (favourite, publication) comes from the most
- * complete copy, so the uid order never drops a star.
+ * complete copy, so the uid order never drops a star. A note written on any
+ * copy is kept.
  * @template {{uid: string, palette: object}} Member
  * @param {Member[]} members
  */
@@ -68,7 +69,12 @@ export function chooseDuplicateWinner(members) {
       scorePaletteState(member.palette) > scorePaletteState(best.palette) ? member : best,
     winner,
   );
-  return { winner, losers: sorted.slice(1), fields: pickSyncedPaletteFields(stateSource.palette) };
+  const fields = pickSyncedPaletteFields(stateSource.palette);
+  const noted = sorted.find((member) => /** @type {Palette} */ (member.palette).note);
+  if (!fields.note && noted) {
+    fields.note = pickSyncedPaletteFields(noted.palette).note;
+  }
+  return { winner, losers: sorted.slice(1), fields };
 }
 
 async function fetchRemotePaletteOrNull(credentials, backupUid) {

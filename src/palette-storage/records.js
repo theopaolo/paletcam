@@ -37,6 +37,33 @@ const STORED_PALETTE_MAX_FOOTER_LABEL_LENGTH = 160;
 
 const BACKUP_UID_MAX_LENGTH = 64;
 
+/** Longest note the back of a catch shows without crowding out its colors. */
+export const PALETTE_NOTE_MAX_LENGTH = 160;
+
+/**
+ * A note is one short paragraph: line breaks and runs of spaces become single
+ * spaces, an empty note reads as `null`.
+ * @returns {string | null}
+ */
+export function normalizePaletteNote(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+  // Array.from splits by character, so the cut never leaves half an emoji.
+  const characters = Array.from(value.replace(/\s+/g, " ").trim());
+  return characters.slice(0, PALETTE_NOTE_MAX_LENGTH).join("").trimEnd() || null;
+}
+
+/**
+ * The note as an object to spread. A copy written by an app version without
+ * notes has no `note` key, and that must not read as "note erased" on the
+ * devices that have one, so an absent note stays absent.
+ * @returns {{note?: string | null}}
+ */
+function pickPaletteNote(palette) {
+  return palette?.note === undefined ? {} : { note: normalizePaletteNote(palette.note) };
+}
+
 /**
  * Stable identity for the private backup server. Falls back to getRandomValues
  * because `crypto.randomUUID` requires a secure context some WebViews lack.
@@ -78,11 +105,12 @@ export function normalizeBackupRemoteHash(value) {
 /**
  * The palette fields another device may change. Everything else is fixed at
  * capture, so sync compares and copies only these.
- * @returns {Pick<Palette, 'favoritedAt' | 'remoteCatchId' | 'remoteOwnerAccountKey' | 'moderationStatus' | 'postedAt' | 'moderationUpdatedAt' | 'lastModerationCheckAt'>}
+ * @returns {Pick<Palette, 'note' | 'favoritedAt' | 'remoteCatchId' | 'remoteOwnerAccountKey' | 'moderationStatus' | 'postedAt' | 'moderationUpdatedAt' | 'lastModerationCheckAt'>}
  */
 export function pickSyncedPaletteFields(palette) {
   const remoteCatchId = normalizeRemoteCatchId(palette?.remoteCatchId);
   return {
+    ...pickPaletteNote(palette),
     favoritedAt: normalizeIsoString(palette?.favoritedAt),
     remoteCatchId,
     remoteOwnerAccountKey: remoteCatchId
@@ -417,6 +445,7 @@ export function parseStoredPaletteMetadataRecord(candidate) {
     moderationUpdatedAt,
     lastModerationCheckAt,
     favoritedAt,
+    note: candidate.note,
     backupUid,
     backupDirtyAt,
     backupUploadedAt,
@@ -458,6 +487,7 @@ export function normalizeStoredPaletteRecord(
     moderationUpdatedAt: normalizeIsoString(palette?.moderationUpdatedAt),
     lastModerationCheckAt: normalizeIsoString(palette?.lastModerationCheckAt),
     favoritedAt: normalizeIsoString(palette?.favoritedAt),
+    ...pickPaletteNote(palette),
     backupUid: normalizeBackupUid(palette?.backupUid),
     backupDirtyAt: normalizeIsoString(palette?.backupDirtyAt),
     backupUploadedAt: normalizeIsoString(palette?.backupUploadedAt),
@@ -528,6 +558,7 @@ export function createPaletteMetadataRecord({
   moderationUpdatedAt = null,
   lastModerationCheckAt = null,
   favoritedAt = null,
+  note,
   polaroidRenderSettings = null,
   hasPhotoAsset = false,
   backupUid = null,
@@ -553,6 +584,7 @@ export function createPaletteMetadataRecord({
     moderationUpdatedAt: normalizeIsoString(moderationUpdatedAt),
     lastModerationCheckAt: normalizeIsoString(lastModerationCheckAt),
     favoritedAt: normalizeIsoString(favoritedAt),
+    ...pickPaletteNote({ note }),
     // Every inserted record carries backup identity and starts dirty: nothing
     // is on the backup server until the flush loop uploads it. Restore passes
     // explicit values to preserve a palette's server identity.
