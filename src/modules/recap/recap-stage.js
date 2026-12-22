@@ -17,7 +17,7 @@
  */
 
 /** A phone has more pixels than a flat chip needs. */
-const MAX_PIXEL_RATIO = 2.5;
+const MAX_PIXEL_RATIO = 2;
 const GRAVITY = 2600;
 /** Time goes on at its own pace on a slow phone: it skips frames, it does not play in slow motion. */
 const LONGEST_STEP = 0.25;
@@ -69,6 +69,8 @@ export function createRecapStage(canvas, chips, { isStill }) {
   /** @type {Act | null} */
   let last = null;
   let share = 1;
+  /** How late each chip leaves, as a share of the move. */
+  const delays = new Float32Array(chips.length);
   let isHeld = false;
   let direction = 1;
   let speed = 1;
@@ -94,6 +96,13 @@ export function createRecapStage(canvas, chips, { isStill }) {
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     isSettled = false;
+  }
+
+  function setDelays() {
+    const { order, stagger = 0 } = act?.formation ?? {};
+    for (let index = 0; index < delays.length; index += 1) {
+      delays[index] = (order?.(index) ?? 0) * stagger;
+    }
   }
 
   /** Draws fewer pixels when the phone cannot keep up. @param {number} step */
@@ -240,12 +249,10 @@ export function createRecapStage(canvas, chips, { isStill }) {
 
     if (act) {
       const { formation } = act;
-      const stagger = formation.stagger ?? 0;
-      const span = 1 - stagger;
+      const span = 1 - (formation.stagger ?? 0);
       chips.forEach((chip, index) => {
         const pose = shown[index];
-        const late = stagger ? (formation.order?.(index) ?? 0) * stagger : 0;
-        const turn = place(index, share >= 1 ? 1 : clamp((share - late) / span), pose);
+        const turn = place(index, share >= 1 ? 1 : clamp((share - delays[index]) / span), pose);
         const facing = Math.cos(turn);
         const w = pose.w * Math.abs(facing);
         if (w < 0.3 || pose.o <= 0) {
@@ -321,6 +328,7 @@ export function createRecapStage(canvas, chips, { isStill }) {
     floods = floods.filter((flood) => !flood.isCurrent);
     act = last;
     last = null;
+    setDelays();
     time = lastTime;
     share = 1;
     direction = 1;
@@ -352,6 +360,7 @@ export function createRecapStage(canvas, chips, { isStill }) {
       lastTime = time;
       act = next;
       time = 0;
+      setDelays();
       share = isStill ? 1 : 0;
       direction = 1;
       speed = 1;

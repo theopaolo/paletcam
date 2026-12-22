@@ -42,6 +42,7 @@ import { COLOR_FAMILY_DISTANCE, getSheetDye } from "./recap-stats.js";
  * @property {(chips: Chip[], stage: Stage) => Act} direct
  * @property {number} textAt When the words come in, in ms after the move begins.
  * @property {(whenCalm: () => Promise<any>) => void} [prepare] Called once, a few scenes ahead.
+ *   Printing a photo costs several frames: it waits for `whenCalm` before each one.
  * @property {() => void} [onEnter]
  * @property {(x: number, y: number) => boolean} [isPlayground] Where a tap plays with the chips rather than turn the page.
  * @property {() => void} [dispose]
@@ -180,6 +181,17 @@ function createPrint(entry) {
   return { print, load };
 }
 
+/**
+ * Prints the pictures one at a time between the moves.
+ * @param {{ load: () => Promise<void> }[]} prints @param {() => Promise<any>} whenCalm
+ */
+async function loadPrints(prints, whenCalm) {
+  for (const { load } of prints) {
+    await whenCalm();
+    await load();
+  }
+}
+
 // ── the story, in order ──
 
 /** @param {YearRecap} recap @returns {RecapScene} */
@@ -252,11 +264,14 @@ function createMonthsScene(recap) {
     ...scene,
     textAt: 260,
     direct(chips, stage) {
+      weights.fill(1);
       // The initials stand under the columns.
       const art = { ...stage.art, h: stage.art.h - 32 };
       let eased = 0;
+      let isBuilt = false;
       return {
         sheet: dye.sheet,
+        isResting: () => isBuilt,
         formation: formMonths(chips, { ...stage, art }, { getWeight: (month) => weights[month] }),
         drawUnder(_, shown, time) {
           // All alike while they are being built, then one steps forward.
@@ -266,11 +281,9 @@ function createMonthsScene(recap) {
             const goal = shown < 0.86 || month === top ? 1 : 0;
             weights[month] += (goal - weights[month]) * share;
           }
+          isBuilt = shown >= 1 && weights.every((weight, at) => at === top || weight < 0.005);
         },
       };
-    },
-    onEnter() {
-      weights.fill(1);
     },
   };
 }
@@ -314,7 +327,7 @@ function createTemperatureScene(recap) {
         mark.style.left = `${x}px`;
         mark.style.top = `${stream.getY(when) - art.y + side * (stream.thick / 2 + 18)}px`;
       }
-      return { formation: formStream(chips, stream), sheet: dye.sheet };
+      return { formation: formStream(chips, stream), sheet: dye.sheet, isResting: () => true };
     },
   };
 }
@@ -350,12 +363,12 @@ function createRarestScene(recap, name) {
       date: formatDate(new Date(palette.timestamp), { day: "numeric", month: "long" }),
     }),
   });
-  const { print, load } = createPrint(palette);
-  scene.art.append(print);
+  const print = createPrint(palette);
+  scene.art.append(print.print);
   return {
     ...scene,
     textAt: 620,
-    prepare: () => void load(),
+    prepare: (whenCalm) => void loadPrints([print], whenCalm),
     direct(chips, stage) {
       const { art, width } = stage;
       return {
@@ -413,11 +426,8 @@ function createFan(entries) {
   });
   return {
     fan,
-    prepare: () => {
-      for (const { load } of prints) {
-        void load();
-      }
-    },
+    // The one in front first.
+    prepare: (whenCalm) => void loadPrints([...prints].reverse(), whenCalm),
   };
 }
 

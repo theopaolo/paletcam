@@ -1,7 +1,7 @@
 import { getAppSettings } from "../../app-settings.js";
 import { getIntlLocale } from "../../i18n.js";
 import { pickDayColors } from "../collection/calendar.js";
-import { getPaletteDayKey, groupPalettesByDay } from "../collection/grouping.js";
+import { getPaletteDayKey } from "../collection/grouping.js";
 import {
   getPaletteGalleryPreviewAsset,
   getPaletteViewerPreviewAsset,
@@ -160,9 +160,12 @@ function thinOut(entries) {
 
 /** One tick per day, in the colors caught that day. @param {Date[]} days */
 function drawDays(context, days, palettes) {
-  const byDay = new Map(
-    groupPalettesByDay(palettes).map(({ key, palettes: caught }) => [key, caught]),
-  );
+  /** @type {Map<string, Palette[]>} */
+  const byDay = new Map();
+  for (const palette of palettes) {
+    const key = getPaletteDayKey(palette);
+    byDay.set(key, [...(byDay.get(key) ?? []), palette]);
+  }
   const slot = WALL_WIDTH / days.length;
   const gap = Math.min(8, slot * 0.25);
   days.forEach((day, index) => {
@@ -240,6 +243,8 @@ export async function renderRecapPoster({ period, palettes, tally, plan, whenCal
     ["400", "600"].map((weight) => document.fonts.load(`${weight} 80px SNPro`)),
   );
 
+  await whenCalm?.();
+
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -280,6 +285,7 @@ export async function renderRecapPoster({ period, palettes, tally, plan, whenCal
     onDrawn?.(canvas, index);
   }
 
+  await whenCalm?.();
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
   // Safari keeps the pixels of a dropped canvas for a while.
   canvas.width = 0;

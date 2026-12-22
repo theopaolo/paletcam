@@ -57,7 +57,7 @@ describe("formations", () => {
     const rare = { r: 158, g: 205, b: 12 };
     const crowd = Array.from({ length: 900 }, () => catchOn(4, [RED, BLUE]));
     const sent = createChips([...crowd, catchOn(5, [rare])], [rare]);
-    expect(sent.length).toBeLessThanOrEqual(722);
+    expect(sent.length).toBeLessThanOrEqual(482);
     expect(sent.some(({ color }) => color === rare)).toBe(true);
   });
 

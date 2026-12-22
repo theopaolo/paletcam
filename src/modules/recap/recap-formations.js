@@ -36,7 +36,7 @@ import { getWarmth } from "./recap-stats.js";
  */
 
 /** More chips than this are too small to see, and phones have to draw them all. */
-const MAX_CHIPS = 720;
+const MAX_CHIPS = 480;
 const TAU = Math.PI * 2;
 /** Successive petals of a sunflower. */
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
@@ -320,6 +320,7 @@ export function getStream({ width, art }, curve) {
  */
 export function formStream(chips, { width, thick, getY }) {
   const slots = Math.min(36, Math.max(6, Math.round(chips.length / 5)));
+  const warmths = chips.map(({ color }) => getWarmth(color));
   /** @type {number[][]} */
   const caught = Array.from({ length: slots }, () => []);
   chips.forEach(({ when }, index) => {
@@ -340,7 +341,7 @@ export function formStream(chips, { width, thick, getY }) {
     const h = thick / members.length;
     const top = getY(when) - thick / 2;
     members
-      .sort((one, other) => getWarmth(chips[other].color) - getWarmth(chips[one].color))
+      .sort((one, other) => warmths[other] - warmths[one])
       .forEach((index, level) => {
         poses[index] = {
           x: when * width,
@@ -352,16 +353,12 @@ export function formStream(chips, { width, thick, getY }) {
         };
       });
   });
-  return {
+  return still(poses, {
     duration: 1050,
     stagger: 0.45,
     turns: 1,
     order: (index) => poses[index].x / width,
-    pose(index, time) {
-      const pose = poses[index];
-      return { ...pose, y: pose.y + Math.sin(time * 1.3 - (pose.x / width) * 7) * 4 };
-    },
-  };
+  });
 }
 
 /**
