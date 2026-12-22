@@ -38,58 +38,69 @@
   -webkit-line-clamp: var(--caption-lines, 1);
 }
 
-/* ── ribbon: the only mark a favourite carries ── */
+/* ── ribbon: the only mark a favourite carries ──
+   A strip of grosgrain (icons/ribbon.svg, dyed around --color-accent), bent
+   over the edge of the print. */
 
-.is-favorite > .print-dressing::before,
-.is-favorite > * > .print-dressing::before,
+.print-dressing::before,
 .palette-card--swatch.is-favorite .palette-swatch-media::after,
 .palette-card:is(.palette-card--chip, .palette-card--band, .palette-card--ring).is-favorite::after,
 .calendar-print.is-favorite::after {
   content: "";
   position: absolute;
-  top: -2.5%;
-  left: 9%;
+  top: -1%;
+  left: 8%;
   z-index: 3;
-  width: max(9%, 0.4375rem);
-  aspect-ratio: 10 / 17;
-  background:
-    linear-gradient(rgb(0 0 0 / 28%), transparent 22%),
-    var(--color-accent);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  width: max(7%, 0.4375rem);
+  aspect-ratio: 1 / 2;
+  background: url("/icons/ribbon.svg") top / 100% auto no-repeat;
   pointer-events: none;
 }
 
-/* Tiles are cut at their edge, so the ribbon hangs from inside. */
+/* Tiles are cut at their edge, so the ribbon hangs from it. */
 .palette-card--swatch.is-favorite .palette-swatch-media::after,
 .palette-card--chip.is-favorite::after {
   top: 0;
 }
 
-/* Falls into place when the star is tapped, not each time a card appears. */
-.is-ribboning .print-dressing::before {
-  animation: print-ribbon-drop 0.5s var(--easing-spring);
-  transform-origin: top;
+/* Laid down over the edge when the star is tapped, drawn back when it is
+   taken away. Cloth does not bounce. */
+.print-dressing::before {
+  clip-path: inset(0 0 100%);
+  translate: 0 -12%;
+  transition:
+    clip-path 0.32s cubic-bezier(0.3, 0.7, 0.2, 1),
+    translate 0.32s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
-@keyframes print-ribbon-drop {
-  0% {
-    translate: 0 -60%;
-    scale: 1 0.2;
-  }
-
-  55% {
-    scale: 1 1.18;
-  }
+.is-favorite > .print-dressing::before,
+.is-favorite > * > .print-dressing::before {
+  clip-path: inset(0);
+  translate: 0 0;
 }
 
 /* ── in the air ── */
 
+/* Moved by its own compositor-friendly properties only. The shadow is a plain
+   box, a filter would be redrawn at every size on the way. */
 .loose-print {
   position: fixed;
-  z-index: 1200;
+  z-index: 1500;
   pointer-events: none;
-  filter: drop-shadow(var(--shadow-card-lift));
   will-change: translate, scale, rotate;
+}
+
+.loose-print::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card-lift);
+}
+
+/* A photo cut out of its print has no edge to cast one yet. */
+.loose-print.is-cutout::before {
+  opacity: 0;
 }
 
 .loose-print-cutout {
@@ -105,8 +116,12 @@
   animation: none;
 }
 
+.loose-print .palette-viewer-image {
+  filter: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .is-ribboning .print-dressing::before {
-    animation: none;
+  .print-dressing::before {
+    transition: none;
   }
 }

@@ -65,6 +65,7 @@ import {
   exportPalettePolaroidImage,
   exportPalettePolaroidImages,
   getPaletteViewerPreviewAsset,
+  getStoredPaletteGalleryPreviewAssetSync,
   hasPaletteMasterPhoto,
   sharePalettePolaroidImage,
 } from "./modules/collection/palette-preview-assets.js";
@@ -279,7 +280,7 @@ function cancelOwnedUndoWork() {
  *     cancel(): Promise<unknown>,
  *   },
  *   actionLabel?: string,
- *   print?: UndoToastPrint | null,
+ *   print?: ToastPrint | null,
  * }} options
  */
 function showDeletionUndoToast(message, { operation, actionLabel, print }) {
@@ -313,15 +314,16 @@ function showDeletionUndoToast(message, { operation, actionLabel, print }) {
 }
 
 /**
- * What the undo slip shows of the catches it can bring back: the first as a
- * print, the others as sheets of their color, like a day of the calendar.
+ * What a slip shows of the catches it speaks of: the first as a print, the
+ * others as sheets of their color, like a day of the calendar.
  * @param {Palette[]} palettes @param {string} [photoSource]
- * @returns {UndoToastPrint | null}
+ * @returns {ToastPrint | null}
  */
-function describeDeletedPrint(palettes, photoSource = "") {
+function describeSlipPrint(palettes, photoSource = "") {
   const [palette, ...others] = palettes;
   const source =
     photoSource ||
+    getStoredPaletteGalleryPreviewAssetSync(palette)?.source ||
     /** @type {HTMLImageElement | null} */ (
       galleryPresenter.findCard(palette.id)?.querySelector(".palette-card-image[src]")
     )?.src;
@@ -546,6 +548,7 @@ async function handleExportPalette(palette) {
   showToast(exported ? t("collection.exportSuccess") : t("collection.exportFailed"), {
     variant: exported ? "default" : "error",
     duration: exported ? 1400 : 1800,
+    print: exported ? describeSlipPrint([palette]) : null,
   });
 }
 
@@ -561,6 +564,7 @@ async function handleExportPaletteVerso(palette) {
   showToast(exported ? t("collection.exportSuccess") : t("collection.exportFailed"), {
     variant: exported ? "default" : "error",
     duration: exported ? 1400 : 1800,
+    print: exported ? describeSlipPrint([palette]) : null,
   });
 }
 
@@ -578,6 +582,7 @@ async function handleSharePalette(palette) {
   if (result.status === "shared") {
     showToast(t("collection.shareSuccess"), {
       duration: 1400,
+      print: describeSlipPrint([palette]),
     });
     return;
   }
@@ -627,7 +632,7 @@ async function handleDeletePalette(palette, photoSource = "") {
     return null;
   }
 
-  const print = describeDeletedPrint([palette], photoSource);
+  const print = describeSlipPrint([palette], photoSource);
   let slipPrint = null;
 
   const card = galleryPresenter.findCard(palette.id);
@@ -1088,6 +1093,7 @@ async function handlePublishPalette(palette, action = "publish") {
   if (result.status === "success") {
     const toastOptions = {
       duration: 1800,
+      print: describeSlipPrint([palette]),
     };
     if (action === "publish") {
       toastOptions.actionLabel = t("collection.publish.cta");
@@ -1355,7 +1361,7 @@ async function handleSelectionDelete() {
     return;
   }
 
-  const print = describeDeletedPrint(toDelete);
+  const print = describeSlipPrint(toDelete);
   const stagedDeletions = [];
 
   for (const palette of toDelete) {
@@ -1484,6 +1490,7 @@ async function handleSelectionExport() {
   showToast(exported ? t("collection.exportSuccess") : t("collection.exportFailed"), {
     variant: exported ? "default" : "error",
     duration: exported ? 1400 : 1800,
+    print: exported ? describeSlipPrint(toExport) : null,
   });
 }
 

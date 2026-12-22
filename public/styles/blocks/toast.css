@@ -1,3 +1,7 @@
+/* Every message of the app is a slip of paper, like the note on the back of a
+   catch. It is dyed with the catch it speaks of (--note-* from note-paper.js),
+   or with the app's yellow, or red when something failed. */
+
 .toast-host {
   position: fixed;
   left: 50%;
@@ -12,26 +16,28 @@
 }
 
 .toast {
-  pointer-events: auto;
-
+  --note-paper: color-mix(in srgb, var(--color-accent) 13%, white);
+  --note-ink: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface-ink));
+  --note-accent: color-mix(in srgb, var(--color-accent) 85%, black);
   --stack-index: 0;
   --swipe-x: 0px;
 
   position: absolute;
-  left: 0;
   right: 0;
   bottom: 0;
-  width: 100%;
+  left: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-8);
-  padding: var(--space-8) var(--space-8) calc(var(--space-8) + var(--space-4)) var(--space-16);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--color-surface-overlay-accent);
-  color: var(--color-text-primary);
+  gap: var(--space-16);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: var(--space-8) 0.75rem var(--space-8) var(--space-16);
+  border-radius: 0.75rem;
+  background: var(--note-paper);
+  color: var(--note-ink);
   box-shadow: var(--shadow-card-lift);
+  pointer-events: auto;
   touch-action: pan-y;
   opacity: 0;
   transform: translate3d(var(--swipe-x), calc((var(--stack-index) * -10px) + 18px), 0)
@@ -39,6 +45,12 @@
   transition:
     opacity 0.2s cubic-bezier(0.65, 0.05, 0.36, 1),
     transform 0.2s cubic-bezier(0.65, 0.05, 0.36, 1);
+}
+
+.toast--error {
+  --note-paper: color-mix(in srgb, var(--color-danger) 18%, white);
+  --note-ink: color-mix(in srgb, var(--color-danger) 30%, var(--color-surface-ink));
+  --note-accent: var(--color-danger);
 }
 
 .toast.is-visible {
@@ -53,140 +65,18 @@
     scale(calc(1 - (var(--stack-index) * 0.02)));
 }
 
-.toast--default {
-  border-color: var(--color-border-strong);
-}
-
-.toast--undo {
-  border-color: var(--color-accent-border);
-}
-
-.toast--error {
-  border-color: rgb(255 152 88 / 92%);
-  color: var(--color-text-warning);
-}
-
-.toast-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.toast-message {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--font-size-sm);
-  line-height: 1.35;
-}
-
-.toast-details {
-  margin: var(--space-4) 0 0;
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-xs);
-  line-height: 1.3;
-  opacity: 0.7;
-  word-break: break-all;
-}
-
-.toast-action {
-  flex-shrink: 0;
-  padding: var(--space-8);
-  border: 1px solid var(--color-accent-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-accent-dim);
-  color: var(--color-accent);
-  text-transform: uppercase;
-  font-size: var(--font-size-sm);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.toast-action:active {
-  background: var(--color-accent-strong);
-}
-
-.toast-dismiss {
-  display: none;
-}
-
 .toast.is-swiping {
   transition: none;
 }
 
-.toast-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--space-4);
-  background: var(--color-border-subtle);
-  transition: opacity 0.2s ease;
-}
+/* ── the catch it speaks of, standing a little proud of the slip ── */
 
-.toast-progress-bar {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform-origin: left center;
-  transform: scaleX(0);
-  animation: toast-progress-fill var(--toast-duration) linear forwards;
-}
-
-.toast--default .toast-progress-bar {
-  background: rgb(255 255 255 / 42%);
-}
-
-.toast--undo .toast-progress-bar {
-  background: var(--color-accent-active);
-}
-
-.toast--error .toast-progress-bar {
-  background: rgb(255 152 88 / 92%);
-}
-
-@keyframes toast-progress-fill {
-  from {
-    transform: scaleX(0);
-  }
-
-  to {
-    transform: scaleX(1);
-  }
-}
-
-.toast-live-region {
-  /* visually hidden — matches .sr-only, with negative margin for layout neutrality */
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* ── undo slip: a deleted print on paper of its own color ── */
-
-.toast--slip {
-  gap: var(--space-16);
-  padding: var(--space-8) 0.75rem;
-  overflow: visible;
-  border: none;
-  border-radius: 0.75rem;
-  background: var(--note-paper);
-  color: var(--note-ink);
-}
-
-/* Sits higher than the slip, like the print on the note sheet. */
 .toast-pile {
   position: relative;
   flex-shrink: 0;
   width: 3rem;
   aspect-ratio: 1 / 1.22;
-  margin-top: calc(var(--space-16) * -1);
+  margin-block: calc(var(--space-16) * -1) 0;
   rotate: -6deg;
 }
 
@@ -212,10 +102,18 @@
   translate: 0 -5px;
 }
 
-.toast--slip .toast-message {
-  font-size: var(--font-size-base);
+/* ── words ── */
+
+.toast-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-message {
+  margin: 0;
+  font-size: 0.9375rem;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .toast-caption {
@@ -225,22 +123,46 @@
   opacity: 0.65;
 }
 
-.toast--slip .toast-action {
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
+.toast-details {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+  opacity: 0.7;
+  word-break: break-all;
+}
+
+/* ── the one thing it offers to do ── */
+
+.toast-action {
+  flex-shrink: 0;
+  min-height: 2.5rem;
+  padding: 0 var(--space-16);
   border: none;
-  border-radius: 50%;
-  background: none;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--note-ink) 10%, transparent);
   color: inherit;
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
   transition: scale var(--duration-settle) var(--easing-spring);
 }
 
-.toast--slip .toast-action:active {
-  scale: 0.88;
+.toast-action:active {
+  scale: 0.92;
 }
 
-.toast--slip .toast-action svg {
+.toast-action--ring {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  background: none;
+}
+
+.toast-action--ring svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -251,11 +173,11 @@
   stroke-linejoin: round;
 }
 
-.toast--slip .toast-ring-track {
+.toast-action--ring .toast-ring-track {
   stroke: color-mix(in srgb, var(--note-ink) 14%, transparent);
 }
 
-.toast--slip .toast-ring {
+.toast-action--ring .toast-ring {
   stroke: var(--note-accent);
   stroke-dasharray: 1;
   rotate: -90deg;
@@ -263,26 +185,45 @@
   animation: toast-ring-drain var(--toast-duration) linear forwards;
 }
 
-.toast--slip .toast-progress {
-  display: none;
-}
-
-.toast[data-toast-type="undo"]:not(.is-top) {
-  pointer-events: none;
-}
-
-.toast[data-toast-type="undo"]:not(.is-top) .toast-message,
-.toast[data-toast-type="undo"]:not(.is-top) .toast-action,
-.toast[data-toast-type="undo"]:not(.is-top) .toast-progress {
-  opacity: 0;
-}
-
-.toast--slip:not(.is-top) :is(.toast-pile, .toast-caption) {
-  opacity: 0;
+.toast-action--ring .toast-ring--running {
+  stroke-dasharray: 0.25 0.75;
+  animation: toast-ring-turn 1s linear infinite;
 }
 
 @keyframes toast-ring-drain {
   to {
     stroke-dashoffset: 1;
   }
+}
+
+@keyframes toast-ring-turn {
+  to {
+    rotate: 270deg;
+  }
+}
+
+.toast-dismiss {
+  display: none;
+}
+
+/* Under another slip only the paper shows. */
+.toast:not(.is-top) {
+  pointer-events: none;
+}
+
+.toast:not(.is-top) > * {
+  opacity: 0;
+}
+
+.toast-live-region {
+  /* visually hidden — matches .sr-only, with negative margin for layout neutrality */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }

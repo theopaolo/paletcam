@@ -430,6 +430,7 @@ interface RalMatchRecord {
 // ---------------------------------------------------------------------------
 
 interface StandardToastOptions {
+  print?: ToastPrint | null;
   variant?: "error" | "default";
   duration?: number;
   details?: string;
@@ -438,19 +439,19 @@ interface StandardToastOptions {
   onExpire?: () => void;
 }
 
-/** The deleted catch, shown on the undo slip and dyeing it. */
-interface UndoToastPrint {
+/** The catch a message speaks of, shown on its slip and dyeing it. */
+interface ToastPrint {
   source: string;
   /** When it was caught. */
   caption: string;
   /** CSS declarations of the dye, see `getNotePaperStyle`. */
   style: string;
-  /** Colors of the other catches deleted with it, as sheets behind the print. */
+  /** Colors of the other catches it speaks of, as sheets behind the print. */
   sheets: string[];
 }
 
 interface UndoToastOptions {
-  print?: UndoToastPrint | null;
+  print?: ToastPrint | null;
   actionLabel?: string;
   duration?: number;
   onUndo?: () => void;

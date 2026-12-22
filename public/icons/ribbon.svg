@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 80">
+  <defs>
+    <!-- grosgrain: the fine cross ribs of a woven ribbon -->
+    <pattern id="ribs" width="40" height="2.8" patternUnits="userSpaceOnUse">
+      <rect width="40" height="1.2" fill="#7a4e00" opacity=".2"/>
+      <rect y="1.5" width="40" height=".8" fill="#fff3c4" opacity=".28"/>
+    </pattern>
+    <linearGradient id="satin" x2="1" y2="0">
+      <stop offset="0" stop-color="#c98d0a"/>
+      <stop offset=".22" stop-color="#eab528"/>
+      <stop offset=".42" stop-color="#f7cf55"/>
+      <stop offset=".68" stop-color="#e6ad1e"/>
+      <stop offset="1" stop-color="#bd8206"/>
+    </linearGradient>
+    <!-- it bends over the edge of the print, then hangs flat -->
+    <linearGradient id="bend" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a2f00" stop-opacity=".5"/>
+      <stop offset=".07" stop-color="#fff6d6" stop-opacity=".35"/>
+      <stop offset=".17" stop-color="#4a2f00" stop-opacity=".16"/>
+      <stop offset=".34" stop-color="#4a2f00" stop-opacity="0"/>
+      <stop offset="1" stop-color="#4a2f00" stop-opacity=".14"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-10%" width="160%" height="130%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    <path id="cut" d="M5 0H35C35.4 24 34.6 48 35 72L20 62.5 5 72C5.4 48 4.6 24 5 0Z"/>
+  </defs>
+  <use href="#cut" x="1" y="2.4" fill="#000" opacity=".42" filter="url(#soft)"/>
+  <use href="#cut" fill="url(#satin)"/>
+  <use href="#cut" fill="url(#ribs)"/>
+  <use href="#cut" fill="url(#bend)"/>
+  <path d="M7.6 1V68.5M32.4 1V68.5" fill="none" stroke="#8a5a00" stroke-width=".8" stroke-dasharray="2 1.6" opacity=".45"/>
+</svg>

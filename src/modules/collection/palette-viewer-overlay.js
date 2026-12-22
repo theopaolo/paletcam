@@ -12,7 +12,14 @@ import { FAVORITE_ICON_MARKUP } from "./favorite-icon.js";
 import { openNoteEditor } from "./note-editor.js";
 import { getPalettePreviewDebugInfo } from "./palette-preview-assets.js";
 import { createPrintDressing, fitPrintDressing, setPrintNote } from "./print-dressing.js";
-import { canFlyPrints, createLoosePrint, findPrintSpot, fitPrint, vacate } from "./print-flight.js";
+import {
+  canFlyPrints,
+  createLoosePrint,
+  findPrintSpot,
+  fitPrint,
+  pressSlip,
+  vacate,
+} from "./print-flight.js";
 import { runSessionBoundAction } from "./session-bound-action.js";
 
 const VIEWER_WINDOW_RADIUS = 2;
@@ -1035,7 +1042,7 @@ function copyActivePrint() {
   }
   const box = getSlidePrintBox(slideState, slideState.image);
   const copy = /** @type {HTMLElement} */ (slideState.flip.cloneNode(true));
-  copy.classList.remove("is-peeking", "is-turning", "is-ribboning");
+  copy.classList.remove("is-peeking", "is-turning");
   Object.assign(copy.style, {
     position: "absolute",
     left: `${frame.left - box.left}px`,
@@ -1085,6 +1092,15 @@ async function throwAway(onDelete, palette) {
   const slideState = getActiveSlideState();
   const print = copyActivePrint();
   let thumbnail = null;
+  if (print) {
+    print.faceUp();
+    print.pickUp();
+    // Deleting redraws the gallery behind the viewer, long enough to be felt.
+    // One painted frame first, and the print is already moving meanwhile.
+    await new Promise((resolve) => {
+      window.requestAnimationFrame(() => window.setTimeout(resolve));
+    });
+  }
   try {
     thumbnail = await onDelete(
       palette,
@@ -1099,22 +1115,11 @@ async function throwAway(onDelete, palette) {
   }
   const spot = findPrintSpot(thumbnail);
   const putBack = vacate(spot);
-  print.faceUp();
   void print.toss(spot).then(() => {
     putBack();
-    print.remove();
+    pressSlip(spot);
+    void print.melt();
   });
-}
-
-/** The ribbon falls onto the print when the star has just been given. */
-function playRibbon() {
-  const flip = getActiveSlideState()?.flip;
-  if (!flip) {
-    return;
-  }
-  flip.classList.remove("is-ribboning");
-  void flip.offsetWidth;
-  flip.classList.toggle("is-ribboning", flip.classList.contains("is-favorite"));
 }
 
 function playStepIn() {
@@ -1178,9 +1183,6 @@ async function runAction(actionName) {
       }
 
       syncViewerChrome();
-      if (actionName === "onToggleFavorite") {
-        playRibbon();
-      }
     },
     onCurrentFinally: () => setBusy(false),
   });

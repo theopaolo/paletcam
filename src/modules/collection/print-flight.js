@@ -19,7 +19,10 @@
 
 const LIFT_MS = 480;
 const RETURN_MS = 380;
-const TOSS_MS = 520;
+const PICK_UP_MS = 130;
+const TOSS_MS = 360;
+/** A thrown print melts into the one on the slip, which has no note or ribbon. */
+const MELT_MS = 110;
 const EASE_LIFT = "cubic-bezier(0.22, 1.1, 0.36, 1)";
 const EASE_RETURN = "cubic-bezier(0.4, 0, 0.2, 1)";
 
@@ -52,6 +55,12 @@ function isInView(element) {
   );
 }
 
+/** How far a slip that is still sliding in stands from where it will stop. */
+function getSlipTravel(element) {
+  const slip = element.closest(".toast");
+  return slip ? new DOMMatrixReadOnly(getComputedStyle(slip).transform).m42 : 0;
+}
+
 /**
  * Reads where a print lies: a gallery card, a calendar day, the undo slip's
  * thumbnail or the last-catch thumbnail.
@@ -74,11 +83,13 @@ export function findPrintSpot(element) {
       : element.querySelector(".calendar-print")
   );
   if (leaning) {
+    const spot = toSpot(leaning.getBoundingClientRect());
     return {
-      ...toSpot(leaning.getBoundingClientRect()),
+      ...spot,
+      y: spot.y - getSlipTravel(leaning),
       width: leaning.offsetWidth,
       height: leaning.offsetHeight,
-      rotate: getComputedStyle(leaning).rotate,
+      rotate: getComputedStyle(leaning.closest(".toast-pile") ?? leaning).rotate,
       element: leaning,
       image: leaning.matches(".output-img") ? null : loadedImage,
     };
@@ -148,8 +159,11 @@ export function createLoosePrint(content, box) {
   });
   // The negative margin keeps what overhangs the print, like its ribbon.
   const toCut = (spot) => ({
-    clipPath: `inset(${(spot.cut ?? [-10, -10, -10, -10]).map((side) => `${side || -10}%`).join(" ")})`,
+    clipPath: `inset(${(spot.cut ?? [0, 0, 0, 0]).map((side) => `${side || -10}%`).join(" ")})`,
   });
+  const isCut = (spot) => Boolean(spot.cut?.some((side) => side > 1));
+  const settle = (animations) =>
+    Promise.allSettled(animations.map((animation) => animation.finished));
 
   /**
    * @param {PrintSpot} from @param {PrintSpot} to
@@ -157,12 +171,20 @@ export function createLoosePrint(content, box) {
    */
   const fly = async (from, to, timing) => {
     const options = /** @type {KeyframeAnimationOptions} */ ({ fill: "both", ...timing });
-    await Promise.allSettled(
-      [
-        print.animate([toFrame(from), toFrame(to)], options),
-        cutout.animate([toCut(from), toCut(to)], options),
-      ].map((animation) => animation.finished),
-    );
+    const animations = [print.animate([toFrame(from), toFrame(to)], options)];
+    // Cutting repaints the print at every frame, so only a tile's photo pays for it.
+    if (isCut(from) || isCut(to)) {
+      print.classList.add("is-cutout");
+      animations.push(cutout.animate([toCut(from), toCut(to)], options));
+    }
+    await settle(animations);
+  };
+  const held = {
+    ...home,
+    y: home.y - 10,
+    width: home.width * 0.95,
+    height: home.height * 0.95,
+    rotate: "-3deg",
   };
 
   return {
@@ -172,27 +194,37 @@ export function createLoosePrint(content, box) {
     liftFrom: (from) => fly(from, home, { duration: LIFT_MS, easing: EASE_LIFT }),
     /** Down to its place in a gallery. @param {PrintSpot} to */
     returnTo: (to) => fly(home, to, { duration: RETURN_MS, easing: EASE_RETURN }),
-    /** Thrown: up a little, over itself, then down onto the slip or off the screen. */
-    async toss(/** @type {PrintSpot | null} */ to) {
+    /** The hand taking it, played while the app works out where it goes. */
+    pickUp: () => void fly(home, held, { duration: PICK_UP_MS, easing: "ease-out" }),
+    /** Thrown from the hand onto the slip, or off the screen. @param {PrintSpot | null} to */
+    async toss(to) {
       cutout.animate(
-        [
-          { transform: "none" },
-          { transform: "translateY(-14%) rotate(-16deg)", offset: 0.38 },
-          { transform: "none" },
-        ],
+        [{ transform: "none" }, { transform: "rotate(-9deg)", offset: 0.4 }, { transform: "none" }],
         { duration: TOSS_MS, easing: "ease-in-out" },
       );
-      await fly(
-        home,
-        to ?? {
-          ...home,
-          y: window.innerHeight + home.height,
-          rotate: "-28deg",
-        },
-        { duration: TOSS_MS, easing: "cubic-bezier(0.5, -0.1, 0.35, 1)" },
-      );
+      await fly(held, to ?? { ...home, y: window.innerHeight + home.height, rotate: "-28deg" }, {
+        duration: TOSS_MS,
+        easing: "cubic-bezier(0.45, 0.05, 0.25, 1)",
+      });
+    },
+    /** Gives way to what now stands in its place. */
+    async melt() {
+      await settle([
+        print.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MELT_MS, fill: "forwards" }),
+      ]);
+      print.remove();
     },
   };
+}
+
+/** The slip gives a little under the print that lands on it. @param {PrintSpot | null} spot */
+export function pressSlip(spot) {
+  spot?.element
+    ?.closest(".toast")
+    ?.animate([{ translate: "0 0" }, { translate: "0 4px" }, { translate: "0 0" }], {
+      duration: 200,
+      easing: "ease-out",
+    });
 }
 
 /**
