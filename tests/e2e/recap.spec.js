@@ -4,7 +4,10 @@ import { installDeniedCamera, seedPalette } from "./support/browser-fixtures.js"
 const ONE_PIXEL_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ browserName, page }) => {
+  // Playwright's WebKit cannot store blobs in IndexedDB. The recap draws a
+  // catch without a photo as plain colors.
+  const hasPhotoAsset = browserName !== "webkit";
   await installDeniedCamera(page);
   await page.goto("/");
   for (let index = 0; index < 5; index += 1) {
@@ -25,9 +28,9 @@ test.beforeEach(async ({ page }) => {
         postedAt: null,
         moderationUpdatedAt: null,
         lastModerationCheckAt: null,
-        hasPhotoAsset: true,
+        hasPhotoAsset,
       },
-      { photoBase64: ONE_PIXEL_PNG_BASE64 },
+      { photoBase64: hasPhotoAsset ? ONE_PIXEL_PNG_BASE64 : null },
     );
   }
   await page.reload();

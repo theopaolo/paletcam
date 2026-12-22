@@ -364,8 +364,11 @@ function createRarestSheet(recap, name) {
     }),
   });
   const card = create("div", "recap-turn");
+  // The back goes first: an engine that flattens the turn paints the last one on top.
+  if (hasPaletteMasterPhoto(palette)) {
+    card.append(create("span", "recap-turn-back"));
+  }
   const prepare = layPrints([palette], card);
-  card.append(create("span", "recap-turn-back"));
   const sparkles = Array.from({ length: 8 }, (_, index) => {
     const sparkle = create("i", "recap-sparkle");
     sparkle.style.setProperty("--angle", `${(index * 45 + between(-15, 15)).toFixed(0)}deg`);
