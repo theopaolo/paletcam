@@ -144,7 +144,7 @@ export function createCalendarYear(year, palettes, onOpenRecap) {
   const label = document.createElement("span");
   label.textContent = t("recap.year.title");
   button.append(figures, label);
-  button.addEventListener("click", () => onOpenRecap(year, button));
+  button.addEventListener("click", () => onOpenRecap(year, figures));
   return button;
 }
 

@@ -42,10 +42,10 @@ test("a month of the calendar opens its poster and closes back on the calendar",
   page,
 }) => {
   await page.locator(".calendar-month-open").first().click();
-  await expect(page.locator(".recap-sheet")).toHaveCount(1);
-  await expect(page.locator('.recap-sheet--poster[data-state="ready"]')).toBeVisible();
+  await expect(page.locator(".recap-scene")).toHaveCount(1);
+  await expect(page.locator('.recap-scene--poster[data-state="ready"]')).toBeVisible();
   const size = await page
-    .locator(".recap-slot img")
+    .locator(".recap-paper img")
     .evaluate((/** @type {HTMLImageElement} */ image) => [image.naturalWidth, image.naturalHeight]);
   expect(size).toEqual([2160, 2700]);
 
@@ -56,19 +56,16 @@ test("a month of the calendar opens its poster and closes back on the calendar",
 
 test("the year in color tells its figures and ends on its poster", async ({ page }) => {
   await page.locator(".calendar-year").click();
-  await expect(page.locator(".recap-sheet--cover[data-playing]")).toBeVisible();
+  await expect(page.locator(".recap-scene--cover[data-playing]")).toBeVisible();
 
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".recap-sheet--numbers[data-playing] .recap-title")).toHaveAttribute(
-    "aria-label",
-    /^5 /,
-  );
-  const count = await page.locator(".recap-sheet").count();
+  await expect(page.locator(".recap-scene--heap[data-playing] .recap-title")).toHaveText(/^5 /);
+  const count = await page.locator(".recap-scene").count();
   for (let step = 2; step < count; step += 1) {
     await page.keyboard.press("ArrowRight");
   }
   await expect(
-    page.locator('.recap-sheet--poster[data-playing][data-state="ready"]'),
+    page.locator('.recap-scene--poster[data-playing][data-state="ready"]'),
   ).toBeVisible();
 
   await page.keyboard.press("Escape");

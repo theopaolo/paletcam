@@ -1,130 +1,135 @@
 import { t } from "../../i18n.js";
 import { boundaryFeedback, detentFeedback, unlockUiFeedback } from "../ui-feedback.js";
+import { pressInto } from "./recap-formations.js";
+import { createRecapStage, QUICK_FLOOD } from "./recap-stage.js";
 
-/**
- * One sheet of the deck. The stylesheet plays its entrance from
- * `data-playing`, "motion" or "still", there only while the sheet lies on top.
- * @typedef {object} RecapSheet
- * @property {HTMLElement} element
- * @property {() => void} [prepare] Called once, a few sheets ahead.
- * @property {() => void} [onEnter]
- * @property {() => void} [dispose]
- */
+/** @typedef {import("./recap-scenes.js").RecapScene} RecapScene */
 
-/** Sheets ahead that get to load their pictures. */
+/** Scenes ahead that get to load their pictures. */
 const PREPARE_AHEAD = 3;
 const DRAG_START_PX = 8;
-const TOSS_SHARE = 0.25;
-const TOSS_SPEED = 0.4;
-/** How far the deck gives at its ends, as a share of the finger's travel. */
-const END_GIVE = 0.2;
+/** How much of a move a finger can play before it lets go. */
+const SCRUB_REACH = 0.5;
+const TAKE_SHARE = 0.18;
+const TAKE_SPEED = 0.35;
+/** How far the page gives when there is nothing further, as a share of the finger's travel. */
+const END_GIVE = 0.14;
 /** Left share of the screen where a tap goes back. */
 const BACK_SHARE = 0.3;
-const SETTLE_MS = 460;
-const GROW = { duration: 520, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
-/** @type {KeyframeAnimationOptions} */
-const SHRINK = { duration: 340, easing: "cubic-bezier(0.5, 0, 0.15, 1)", fill: "forwards" };
-
-const canMove = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** The deck cut down to the rectangle it grows from, or a slit at the foot of the screen. */
-function cutTo(rect) {
-  const { innerWidth: width, innerHeight: height } = window;
-  return rect?.width
-    ? `inset(${rect.top}px ${width - rect.right}px ${height - rect.bottom}px ${rect.left}px round 2px)`
-    : `inset(${height}px 0px 0px 0px round 2px)`;
-}
+const LEAVE_MS = 200;
 
 /**
- * A deck of full-screen sheets of paper, grown out of what was tapped. The top
- * one follows the finger and is tossed to the left; a drag the other way brings
- * the last one back.
+ * A story told by paper chips on one full-screen stage. A tap turns the page, a
+ * finger dragged across plays the move between two scenes at its own pace.
  * @param {object} options
  * @param {string} options.label
- * @param {RecapSheet[]} options.sheets
- * @param {Element | null} [options.origin]
+ * @param {import("./recap-formations.js").Chip[]} options.chips
+ * @param {RecapScene[]} options.scenes
+ * @param {Element | null} [options.origin] What was tapped: the chips come out of it.
  */
-export function openRecapDeck({ label, sheets, origin = null }) {
+export function openRecapDeck({ label, chips, scenes, origin = null }) {
+  const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dialog = document.createElement("dialog");
   dialog.className = "recap";
   dialog.setAttribute("aria-label", label);
 
+  const canvas = document.createElement("canvas");
+  canvas.className = "recap-stage";
+  canvas.setAttribute("aria-hidden", "true");
   const progress = document.createElement("div");
   progress.className = "recap-progress";
   progress.setAttribute("aria-hidden", "true");
-
   const closeButton = document.createElement("button");
   closeButton.type = "button";
   closeButton.className = "recap-close";
   closeButton.setAttribute("aria-label", t("recap.close"));
+  dialog.append(canvas, ...scenes.map(({ element }) => element), progress, closeButton);
 
-  dialog.append(progress, closeButton);
+  const stage = createRecapStage(canvas, chips, { isStill });
   const controller = new AbortController();
   const { signal } = controller;
   const prepared = new Set();
   let index = 0;
   let isLeaving = false;
-  let settleTimer = 0;
+  /** @type {number[]} */
+  let timers = [];
 
-  const setToss = (sheet, toss) => sheet?.element.style.setProperty("--toss", String(toss));
+  /** @param {RecapScene} scene */
+  function direct(scene) {
+    const box = scene.art.getBoundingClientRect();
+    return scene.direct(chips, {
+      width: dialog.clientWidth,
+      height: dialog.clientHeight,
+      art: { x: box.left, y: box.top, w: box.width, h: box.height },
+    });
+  }
 
-  function lay() {
-    progress.hidden = sheets.length < 2;
+  function syncMarks() {
+    progress.hidden = scenes.length < 2;
     progress.replaceChildren(
-      ...sheets.map((_, step) => {
+      ...scenes.map((_, step) => {
         const mark = document.createElement("i");
         mark.classList.toggle("is-done", step <= index);
         return mark;
       }),
     );
-    sheets.forEach((sheet, position) => {
-      const { element } = sheet;
-      if (!element.isConnected) {
-        dialog.append(element);
-      }
-      element.style.zIndex = String(sheets.length - position);
-      element.hidden = Math.abs(position - index) > 1;
+  }
+
+  /** Brings in the words of the current scene in time with the move. */
+  function speak(act, played = 0) {
+    const scene = scenes[index];
+    const duration = act.formation.duration ?? 900;
+    const flood = act.flood ?? QUICK_FLOOD;
+    const later = (at, run) => {
+      const wait = isStill ? 0 : Math.max(0, at - played * duration);
+      timers.push(window.setTimeout(run, wait));
+    };
+    for (const timer of timers) {
+      window.clearTimeout(timer);
+    }
+    timers = [];
+    for (const [position, { element }] of scenes.entries()) {
       element.inert = position !== index;
-      element.style.setProperty("--under", position > index ? "1" : "0");
-      setToss(sheet, position < index ? 1 : 0);
-      if (position <= index + PREPARE_AHEAD && !prepared.has(sheet)) {
-        prepared.add(sheet);
-        sheet.prepare?.();
+      if (position !== index && "playing" in element.dataset) {
+        delete element.dataset.playing;
+        element.dataset.leaving = "";
+        later(played * duration + LEAVE_MS, () => {
+          delete element.dataset.leaving;
+          element.style.removeProperty("--out");
+        });
       }
+    }
+    later((flood.from + (flood.to - flood.from) * 0.4) * duration, () => {
+      dialog.style.setProperty("--ink", scene.ink);
     });
-    const current = sheets[index].element;
-    // The close button and the marks take the ink of the sheet under them.
-    dialog.style.cssText = current.style.cssText;
-    dialog.style.removeProperty("z-index");
-  }
-
-  function play() {
-    const current = sheets[index];
-    current.element.dataset.playing = canMove() ? "motion" : "still";
-    current.onEnter?.();
-    window.clearTimeout(settleTimer);
-    // The one leaving keeps its last frame until it is out of sight.
-    settleTimer = window.setTimeout(() => {
-      for (const sheet of sheets) {
-        if (sheet !== sheets[index]) {
-          delete sheet.element.dataset.playing;
-        }
+    later(scene.textAt, () => {
+      delete scene.element.dataset.leaving;
+      scene.element.style.removeProperty("--out");
+      scene.element.dataset.playing = isStill ? "still" : "motion";
+      scene.onEnter?.();
+    });
+    // A button of the scene just left may have held it.
+    dialog.focus({ preventScroll: true });
+    syncMarks();
+    for (const ahead of scenes.slice(0, index + PREPARE_AHEAD + 1)) {
+      if (!prepared.has(ahead)) {
+        prepared.add(ahead);
+        ahead.prepare?.(stage.whenCalm);
       }
-    }, SETTLE_MS);
+    }
   }
 
-  /** @param {number} step */
-  function move(step) {
-    const next = index + step;
-    if (next < 0 || next >= sheets.length) {
+  /** @param {number} step @param {{ x: number, y: number }} from */
+  function turn(step, from) {
+    if (!scenes[index + step]) {
       boundaryFeedback();
-      lay();
       return;
     }
-    index = next;
+    index += step;
     detentFeedback("density", step > 0);
-    lay();
-    play();
+    const act = direct(scenes[index]);
+    stage.move(act, from);
+    speak(act);
   }
 
   async function close() {
@@ -133,16 +138,19 @@ export function openRecapDeck({ label, sheets, origin = null }) {
     }
     isLeaving = true;
     dialog.classList.add("is-leaving");
-    if (canMove()) {
+    if (!isStill) {
       const rect = origin?.isConnected ? origin.getBoundingClientRect() : null;
-      const target = rect && rect.bottom > 0 && rect.top < window.innerHeight ? rect : null;
+      const isSeen = rect && rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+      const x = isSeen ? rect.left + rect.width / 2 : window.innerWidth / 2;
+      const y = isSeen ? rect.top + rect.height / 2 : window.innerHeight;
+      const reach = Math.hypot(window.innerWidth, window.innerHeight);
       await dialog
         .animate(
           [
-            { clipPath: cutTo(new DOMRect(0, 0, innerWidth, innerHeight)) },
-            { clipPath: cutTo(target) },
+            { clipPath: `circle(${reach}px at ${x}px ${y}px)` },
+            { clipPath: `circle(0px at ${x}px ${y}px)` },
           ],
-          SHRINK,
+          { duration: 380, easing: "cubic-bezier(0.5, 0, 0.1, 1)", fill: "forwards" },
         )
         .finished.catch(() => {});
     }
@@ -153,19 +161,18 @@ export function openRecapDeck({ label, sheets, origin = null }) {
 
   /** @type {{ x: number, y: number, at: number, id: number } | null} */
   let press = null;
-  let isDragging = false;
+  /** @type {{ step: number, act: import("./recap-stage.js").Act | null, share: number } | null} */
+  let drag = null;
   /** The click a browser sends at the end of a drag. */
   let isStrayClick = false;
-  let travel = 0;
 
   dialog.addEventListener(
     "pointerdown",
     (event) => {
       if (event.isPrimary) {
         press = { x: event.clientX, y: event.clientY, at: event.timeStamp, id: event.pointerId };
-        isDragging = false;
+        drag = null;
         isStrayClick = false;
-        travel = 0;
         unlockUiFeedback();
       }
     },
@@ -174,34 +181,36 @@ export function openRecapDeck({ label, sheets, origin = null }) {
   dialog.addEventListener(
     "pointermove",
     (event) => {
-      if (!press || event.pointerId !== press.id || sheets.length < 2) {
+      if (!press || event.pointerId !== press.id || scenes.length < 2) {
         return;
       }
-      travel = event.clientX - press.x;
-      if (!isDragging) {
+      const travel = event.clientX - press.x;
+      if (!drag) {
         if (
           Math.abs(travel) < DRAG_START_PX ||
           Math.abs(travel) < Math.abs(event.clientY - press.y)
         ) {
           return;
         }
-        isDragging = true;
+        const step = travel < 0 ? 1 : -1;
+        const next = scenes[index + step];
+        drag = { step, act: next ? direct(next) : null, share: 0 };
         dialog.setPointerCapture(press.id);
         dialog.classList.add("is-dragging");
+        if (drag.act) {
+          // The next sheet comes in from the side the finger pulls on.
+          const x = step > 0 ? dialog.clientWidth : 0;
+          stage.move(drag.act, { x, y: event.clientY }, { isHeld: true });
+        }
       }
-      const share = travel / dialog.clientWidth;
-      const current = sheets[index];
-      const previous = sheets[index - 1];
-      const next = sheets[index + 1];
-      if (share < 0) {
-        const toss = next ? -share : -share * END_GIVE;
-        setToss(previous, 1);
-        setToss(current, toss);
-        next?.element.style.setProperty("--under", String(1 - Math.min(1, toss)));
-      } else {
-        setToss(current, previous ? 0 : -share * END_GIVE);
-        setToss(previous, 1 - share);
+      const along = Math.max(0, -travel * drag.step) / dialog.clientWidth;
+      if (!drag.act) {
+        dialog.style.setProperty("--give", `${travel * END_GIVE}px`);
+        return;
       }
+      drag.share = Math.min(SCRUB_REACH, along * 0.72);
+      stage.scrub(drag.share);
+      scenes[index].element.style.setProperty("--out", String(Math.min(1, drag.share * 3.4)));
     },
     { signal },
   );
@@ -209,21 +218,33 @@ export function openRecapDeck({ label, sheets, origin = null }) {
     if (!press || event.pointerId !== press.id) {
       return;
     }
+    const travel = event.clientX - press.x;
     const speed = Math.abs(travel) / Math.max(1, event.timeStamp - press.at);
     press = null;
-    if (!isDragging) {
+    if (!drag) {
       return;
     }
-    isDragging = false;
+    const { step, act, share } = drag;
+    drag = null;
     isStrayClick = true;
     dialog.classList.remove("is-dragging");
-    const isToss =
+    dialog.style.removeProperty("--give");
+    if (!act) {
+      boundaryFeedback();
+      return;
+    }
+    const isTaken =
       event.type === "pointerup" &&
-      (Math.abs(travel) > dialog.clientWidth * TOSS_SHARE || speed > TOSS_SPEED);
-    if (isToss) {
-      move(travel < 0 ? 1 : -1);
+      -travel * step > 0 &&
+      (share > TAKE_SHARE || (speed > TAKE_SPEED && Math.abs(travel) > 24));
+    // A flick plays the rest faster.
+    stage.release(isTaken, 1 + Math.min(0.5, speed * 0.3));
+    if (isTaken) {
+      index += step;
+      detentFeedback("density", step > 0);
+      speak(act, share);
     } else {
-      lay();
+      scenes[index].element.style.setProperty("--out", "0");
     }
   };
   dialog.addEventListener("pointerup", release, { signal });
@@ -237,8 +258,15 @@ export function openRecapDeck({ label, sheets, origin = null }) {
         event.preventDefault();
         return;
       }
-      if (event.target instanceof Element && !event.target.closest("button") && sheets.length > 1) {
-        move(event.clientX < dialog.clientWidth * BACK_SHARE ? -1 : 1);
+      if (!(event.target instanceof Element) || event.target.closest("button")) {
+        return;
+      }
+      const { clientX: x, clientY: y } = event;
+      if (scenes[index].isPlayground?.(x, y)) {
+        detentFeedback("look");
+        stage.poke(x, y);
+      } else if (scenes.length > 1) {
+        turn(x < dialog.clientWidth * BACK_SHARE ? -1 : 1, { x, y });
       }
     },
     { signal, capture: true },
@@ -258,8 +286,17 @@ export function openRecapDeck({ label, sheets, origin = null }) {
       // The panel manager would close the collection under the deck.
       event.stopPropagation();
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-        move(event.key === "ArrowRight" ? 1 : -1);
+        const step = event.key === "ArrowRight" ? 1 : -1;
+        turn(step, { x: step > 0 ? dialog.clientWidth : 0, y: dialog.clientHeight / 2 });
       }
+    },
+    { signal },
+  );
+  window.addEventListener(
+    "resize",
+    () => {
+      stage.resize();
+      stage.move(direct(scenes[index]), { x: 0, y: 0 });
     },
     { signal },
   );
@@ -267,9 +304,10 @@ export function openRecapDeck({ label, sheets, origin = null }) {
     "close",
     () => {
       controller.abort();
-      window.clearTimeout(settleTimer);
-      for (const sheet of sheets) {
-        sheet.dispose?.();
+      stage.stop();
+      timers.forEach(window.clearTimeout);
+      for (const scene of scenes) {
+        scene.dispose?.();
       }
       dialog.remove();
     },
@@ -277,31 +315,44 @@ export function openRecapDeck({ label, sheets, origin = null }) {
   );
 
   document.body.append(dialog);
-  lay();
   dialog.showModal();
   // Off the close button, which would draw its ring. Keys still reach the deck.
   dialog.tabIndex = -1;
   dialog.focus();
-  if (canMove()) {
-    dialog.animate(
-      [
-        { clipPath: cutTo(origin?.getBoundingClientRect()) },
-        { clipPath: cutTo(new DOMRect(0, 0, innerWidth, innerHeight)) },
-      ],
-      GROW,
-    );
-  }
-  play();
+
+  stage.resize();
+  const opening = direct(scenes[0]);
+  const rect = origin?.getBoundingClientRect();
+  const from = rect?.width
+    ? { x: rect.left, y: rect.top, w: rect.width, h: rect.height }
+    : { x: window.innerWidth / 2 - 20, y: window.innerHeight, w: 40, h: 50 };
+  const room = scenes[0].art.getBoundingClientRect();
+  stage.set(
+    pressInto(
+      opening.formation,
+      { x: room.left, y: room.top, w: room.width, h: room.height },
+      from,
+    ),
+  );
+  stage.move(opening, { x: from.x + from.w / 2, y: from.y + from.h / 2 });
+  stage.play();
+  speak(opening);
 
   return {
-    /** Slips a late sheet in, if its place is still ahead. @param {RecapSheet} sheet @param {number} position */
-    insert(sheet, position) {
+    /** Slips a late scene in, if its place is still ahead. @param {RecapScene} scene @param {number} position */
+    insert(scene, position) {
       if (!dialog.open || isLeaving || position <= index) {
-        sheet.dispose?.();
+        scene.dispose?.();
         return false;
       }
-      sheets.splice(position, 0, sheet);
-      lay();
+      scenes[position].element.before(scene.element);
+      scenes.splice(position, 0, scene);
+      scene.element.inert = true;
+      syncMarks();
+      if (position <= index + PREPARE_AHEAD) {
+        prepared.add(scene);
+        scene.prepare?.(stage.whenCalm);
+      }
       return true;
     },
   };

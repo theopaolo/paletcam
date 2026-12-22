@@ -78,6 +78,8 @@ const E2E_TITLES = Object.freeze([
   "tests/e2e/palette-persistence.spec.js::upgrades a real version 2 database and separates its master photo",
   "tests/e2e/recap.spec.js::a month of the calendar opens its poster and closes back on the calendar",
   "tests/e2e/recap.spec.js::the year in color tells its figures and ends on its poster",
+  "tests/e2e/community.spec.js::keeps the sign-in step when changing language and lets you correct the email",
+  "tests/e2e/settings-data.spec.js::keeps the recovery code available when a new backup needs a retry",
   "tests/e2e/storage-v4-migration.spec.js::upgrades a same-origin version 3 database through the current asset schema",
 ]);
 

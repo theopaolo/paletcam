@@ -9,7 +9,7 @@ import { getPaletteDayKey } from "../collection/grouping.js";
 import { getPaletteKeyColor } from "../collection/spectrum.js";
 
 /** OKLab distance under which two colors count as one when looking for the color of a year. */
-const COLOR_FAMILY_DISTANCE = 0.09;
+export const COLOR_FAMILY_DISTANCE = 0.09;
 /** A color closer than this to one of another catch was not caught only once. */
 const SAME_COLOR_DISTANCE = 0.05;
 /** A year needs this many catches before it has something to tell. */

@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
 
+import {
+  countHours,
+  createChips,
+  formBloom,
+  formHeap,
+  formHours,
+  formMonths,
+  formPoster,
+  getDial,
+} from "./recap-formations.js";
 import { layoutWall } from "./recap-poster.js";
 import {
   buildYearRecap,
@@ -32,6 +42,64 @@ describe("layoutWall", () => {
       expect(tile.x + tile.width).toBeLessThanOrEqual(1904.01);
       expect(tile.y + tile.height).toBeLessThanOrEqual(2070.01);
     }
+  });
+});
+
+describe("formations", () => {
+  const stage = { width: 393, height: 852, art: { x: 24, y: 240, w: 345, h: 580 } };
+  const palettes = Array.from({ length: 60 }, (_, index) =>
+    catchOn(1 + (index % 12), [RED, BLUE, INK, { r: (index * 37) % 256, g: 120, b: 90 }]),
+  );
+  const chips = createChips(palettes);
+  const isInside = ({ x, y }) => x >= 0 && x <= stage.width && y >= 0 && y <= stage.height;
+
+  test("every color is a chip, and a large year sends an even share with the ones asked for", () => {
+    expect(chips).toHaveLength(240);
+    const rare = { r: 158, g: 205, b: 12 };
+    const crowd = Array.from({ length: 900 }, () => catchOn(4, [RED, BLUE]));
+    const sent = createChips([...crowd, catchOn(5, [rare])], [rare]);
+    expect(sent.length).toBeLessThanOrEqual(722);
+    expect(sent.some(({ color }) => color === rare)).toBe(true);
+  });
+
+  test("piles, columns and rays stay on the screen", () => {
+    const dial = getDial(stage, countHours(chips), 17);
+    for (const formation of [
+      formHeap(chips, stage),
+      formMonths(chips, stage, { getWeight: () => 1 }),
+      formHours(chips, dial, 17),
+    ]) {
+      chips.forEach((_, index) => {
+        expect(isInside(formation.pose(index, 0))).toBe(true);
+      });
+    }
+  });
+
+  test("the bloom keeps the shades of one color and puts the others away", () => {
+    const { pose } = formBloom(chips, stage, RED, 0.09);
+    chips.forEach(({ color }, index) => {
+      if (color === RED) {
+        expect(pose(index, 0).w).toBeGreaterThan(0);
+      } else if (color === BLUE || color === INK) {
+        expect(pose(index, 0).w).toBe(0);
+      }
+    });
+  });
+
+  test("on the poster a palette beats until its photo is printed", () => {
+    const palette = palettes[0];
+    const stripes = palette.colors.map((_, index) => ({ x: index * 10, y: 100, w: 10, h: 20 }));
+    const mine = chips.filter((chip) => chip.palette === palette);
+    let isPrinted = false;
+    const { pose } = formPoster(
+      mine,
+      [{ palette, colors: palette.colors, stripes, photo: 50 }],
+      () => isPrinted,
+    );
+    const heights = Array.from({ length: 40 }, (_, step) => pose(0, step / 20).h);
+    expect(Math.max(...heights)).toBeGreaterThan(40);
+    isPrinted = true;
+    expect(pose(0, 0.3).h).toBe(20);
   });
 });
 

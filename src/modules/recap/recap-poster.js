@@ -127,21 +127,22 @@ async function drawPhoto(context, palette, x, y, width, height) {
 }
 
 /**
- * @param {CanvasRenderingContext2D} context
- * @param {ReturnType<typeof orderPalettesBySpectrum>[number]} entry
- * @param {ReturnType<typeof layoutWall>[number]} tile
+ * @typedef {object} PosterTile One catch on the poster, in poster pixels.
+ * @property {Palette} palette
+ * @property {RgbColor[]} colors In the order of the stripes.
+ * @property {{ x: number, y: number, w: number, h: number }} box
+ * @property {number} photo Height of the photo at the top of the box, 0 without one.
  */
-async function drawTile(context, { palette, colors }, tile) {
-  const x = MARGIN + tile.x;
-  const y = WALL.top + tile.y;
-  const photoHeight = hasPaletteMasterPhoto(palette) ? tile.height * (1 - PALETTE_SHARE) : 0;
-  const stripe = tile.width / colors.length;
+
+/** @param {CanvasRenderingContext2D} context @param {PosterTile} tile */
+async function drawTile(context, { palette, colors, box, photo }) {
+  const stripe = box.w / colors.length;
   // Under the photo too: a picture that fails to load leaves its colors.
   colors.forEach((color, index) => {
-    fillBox(context, toRgbCss(color), x + index * stripe, y, stripe, tile.height);
+    fillBox(context, toRgbCss(color), box.x + index * stripe, box.y, stripe, box.h);
   });
-  if (photoHeight > 0) {
-    await drawPhoto(context, palette, x, y, tile.width, photoHeight).catch(() => {});
+  if (photo > 0) {
+    await drawPhoto(context, palette, box.x, box.y, box.w, photo).catch(() => {});
   }
 }
 
@@ -191,15 +192,49 @@ function getDays(year, month) {
 }
 
 /**
+ * Where everything goes on the poster of some catches, known before it is drawn.
+ * @param {Palette[]} palettes
+ */
+export function planPoster(palettes) {
+  const entries = thinOut(orderPalettesBySpectrum(palettes));
+  const boxes = layoutWall(
+    entries.map(({ palette }) => (palette.favoritedAt ? FAVORITE_WEIGHT : 1)),
+    WALL_WIDTH,
+    WALL.height,
+  );
+  return {
+    width: WIDTH,
+    height: HEIGHT,
+    /** The name and the days, above the wall. */
+    head: { x: 0, y: 0, w: WIDTH, h: WALL.top },
+    foot: { x: 0, y: WALL.top + WALL.height, w: WIDTH, h: HEIGHT - WALL.top - WALL.height },
+    tiles: entries.map(({ palette, colors }, index) => {
+      const { x, y, width, height } = boxes[index];
+      /** @type {PosterTile} */
+      const tile = {
+        palette,
+        colors,
+        box: { x: MARGIN + x, y: WALL.top + y, w: width, h: height },
+        photo: hasPaletteMasterPhoto(palette) ? height * (1 - PALETTE_SHARE) : 0,
+      };
+      return tile;
+    }),
+  };
+}
+
+/**
  * The poster of a month or a year: its name, a tick per day, and every catch
  * around the hue wheel, photo and palette, favourites wider.
  * @param {object} options
  * @param {string} options.period "2026-09" or "2026"
  * @param {Palette[]} options.palettes The catches of that period.
  * @param {string} options.tally "16 captures, 62 couleurs"
+ * @param {ReturnType<typeof planPoster>} options.plan
+ * @param {() => Promise<void>} [options.whenCalm] Waited for before each photo, so drawing keeps clear of motion.
+ * @param {(canvas: HTMLCanvasElement, tile: number) => void} [options.onDrawn] After the words (-1), then after each tile.
  * @returns {Promise<Blob>}
  */
-export async function renderRecapPoster({ period, palettes, tally }) {
+export async function renderRecapPoster({ period, palettes, tally, plan, whenCalm, onDrawn }) {
   const [year, month] = period.split("-").map(Number);
   await Promise.allSettled(
     ["400", "600"].map((weight) => document.fonts.load(`${weight} 80px SNPro`)),
@@ -236,15 +271,13 @@ export async function renderRecapPoster({ period, palettes, tally }) {
 
   drawDays(context, getDays(year, month ? month - 1 : null), palettes);
 
-  const entries = thinOut(orderPalettesBySpectrum(palettes));
-  const tiles = layoutWall(
-    entries.map(({ palette }) => (palette.favoritedAt ? FAVORITE_WEIGHT : 1)),
-    WALL_WIDTH,
-    WALL.height,
-  );
+  onDrawn?.(canvas, -1);
+
   // One at a time: a year of decoded photos does not fit in a phone's memory.
-  for (const [index, entry] of entries.entries()) {
-    await drawTile(context, entry, tiles[index]);
+  for (const [index, tile] of plan.tiles.entries()) {
+    await whenCalm?.();
+    await drawTile(context, tile);
+    onDrawn?.(canvas, index);
   }
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
