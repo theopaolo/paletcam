@@ -87,12 +87,21 @@
   flex: 1;
   height: 3px;
   border-radius: var(--radius-pill);
-  background: currentcolor;
-  opacity: 0.22;
+  background: color-mix(in srgb, currentcolor 22%, transparent);
+  overflow: hidden;
 }
 
-.recap-progress i.is-done {
-  opacity: 1;
+/* Filled by recap-deck.js while its scene is on. */
+.recap-progress b {
+  display: block;
+  height: 100%;
+  background: currentcolor;
+  scale: 0 1;
+  transform-origin: 0 50%;
+}
+
+.recap-progress .is-done b {
+  scale: 1 1;
 }
 
 .recap .recap-close {
@@ -276,20 +285,14 @@
   align-items: end;
   justify-content: center;
   min-width: 0;
-  padding: 0;
-  background: none;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
   font-size: var(--font-size-sm);
   line-height: 1.2;
 }
 
-.recap-month span {
-  opacity: 0.6;
-  transition: opacity var(--duration-fast) var(--easing-standard);
-}
-
-.recap-month:where([aria-pressed="true"]) span {
+.recap-month.is-top {
+  color: var(--ink);
   font-weight: 600;
-  opacity: 1;
 }
 
 [data-playing="motion"] :is(.recap-month, .recap-hour, .recap-notch) {
@@ -341,6 +344,9 @@
   width: 100%;
   height: 100%;
   border-radius: inherit;
+
+  /* A finger held on a print stops the story, iOS would lift the picture out. */
+  -webkit-touch-callout: none;
 }
 
 /* Laid on the sheet its own color has just become. */

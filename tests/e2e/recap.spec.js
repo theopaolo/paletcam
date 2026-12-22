@@ -31,6 +31,7 @@ test.beforeEach(async ({ browserName, page }) => {
         moderationUpdatedAt: null,
         lastModerationCheckAt: null,
         hasPhotoAsset,
+        favoritedAt: index === 0 ? "2025-08-01T12:00:00.000Z" : null,
       },
       { photoBase64: hasPhotoAsset ? ONE_PIXEL_PNG_BASE64 : null },
     );
@@ -78,4 +79,40 @@ test("the year in color tells its figures and ends on its poster", async ({ page
   await page.keyboard.press("Escape");
   await expect(page.locator(".recap")).toHaveCount(0);
   await expect(page.locator(".collection-panel.visible")).toBeVisible();
+});
+
+test("the year in color goes on by itself, waits for a held finger and shows a single favourite", async ({
+  page,
+}) => {
+  await page.locator(".calendar-year").click();
+  await expect(page.locator(".recap-scene--favorites .recap-print")).toHaveCount(1);
+  /** The bar of the current scene is its clock: ending it ends the wait. */
+  const getClock = () =>
+    page.evaluate(() => {
+      const clock = document
+        .getAnimations()
+        .find(({ effect }) =>
+          /** @type {KeyframeEffect} */ (effect).target?.closest(".recap-progress"),
+        );
+      return clock?.playState ?? "none";
+    });
+  await expect.poll(getClock).toBe("running");
+  await page.mouse.move(200, 300);
+  await page.mouse.down();
+  await expect.poll(getClock).toBe("paused");
+  // Longer than a tap: letting go must not turn the page.
+  await page.waitForTimeout(500);
+  await page.mouse.up();
+  await expect.poll(getClock).toBe("running");
+  await expect(page.locator(".recap-scene--cover[data-playing]")).toBeVisible();
+
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const { target } = /** @type {KeyframeEffect} */ (animation.effect);
+      if (target?.closest(".recap-progress")) {
+        animation.finish();
+      }
+    }
+  });
+  await expect(page.locator(".recap-scene--heap[data-playing]")).toBeVisible();
 });

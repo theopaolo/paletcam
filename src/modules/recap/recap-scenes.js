@@ -115,26 +115,6 @@ function createScene(name, dye, { eyebrow = "", title = "", line = "" } = {}) {
   return { element, heading, art, eyebrowText, titleText, lineText, ink: dye.ink };
 }
 
-/** Changes a line that is already there. @param {HTMLElement | null} line @param {string} text */
-function rewrite(line, text) {
-  if (!line || line.textContent === text) {
-    return;
-  }
-  line.textContent = text;
-  if (!isStill()) {
-    line.animate(
-      [
-        { translate: "0 70%", opacity: 0 },
-        { translate: "0 0", opacity: 1 },
-      ],
-      {
-        duration: 260,
-        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-      },
-    );
-  }
-}
-
 /**
  * Sets the figure of a line on drums, like the frame counter of a camera. Each
  * digit has its own slot, as wide as the digit it stops on, so the words around
@@ -248,40 +228,26 @@ function createHeapScene(recap) {
 function createMonthsScene(recap) {
   const dye = dyePale(recap.sheetColors[1] ?? recap.main.color);
   const top = recap.topMonth.month;
-  const nameOf = (month) =>
-    capitalize(formatDate(new Date(recap.year, month, 1), { month: "long" }));
   const scene = createScene("months", dye, {
-    eyebrow: t("recap.months.eyebrow.top"),
-    title: nameOf(top),
+    eyebrow: t("recap.months.eyebrow"),
+    title: capitalize(formatDate(new Date(recap.year, top, 1), { month: "long" })),
     line: plural("recap.month.top", recap.topMonth.palettes.length),
   });
-  /** Eased towards 1 for the month chosen, 0 for the others. */
+  /** Eased towards 1 for the busiest month, 0 for the others. */
   const weights = new Float32Array(12).fill(0);
-  let chosen = top;
-  const buttons = recap.months.map(({ month, palettes }) => {
-    const button = create("button", "recap-month");
-    button.setAttribute("aria-label", nameOf(month));
-    button.append(
-      create("span", "", formatDate(new Date(recap.year, month, 1), { month: "narrow" })),
-    );
-    button.addEventListener("click", () => {
-      detentFeedback("count");
-      chosen = month;
-      mark();
-      const isTop = month === top;
-      rewrite(scene.eyebrowText, t(`recap.months.eyebrow.${isTop ? "top" : "other"}`));
-      rewrite(scene.titleText, nameOf(month));
-      rewrite(scene.lineText, plural(isTop ? "recap.month.top" : "recap.catches", palettes.length));
-    });
-    return button;
-  });
-  const mark = () => {
-    buttons.forEach((button, month) => {
-      button.setAttribute("aria-pressed", String(month === chosen));
-    });
-  };
-  mark();
-  scene.art.append(...buttons);
+  // Nothing to tap here: twelve targets across the sheet got in the way of turning the page.
+  scene.art.append(
+    ...recap.months.map(({ month }) => {
+      const initial = create(
+        "span",
+        "recap-month",
+        formatDate(new Date(recap.year, month, 1), { month: "narrow" }),
+      );
+      initial.classList.toggle("is-top", month === top);
+      initial.setAttribute("aria-hidden", "true");
+      return initial;
+    }),
+  );
 
   return {
     ...scene,
@@ -298,7 +264,7 @@ function createMonthsScene(recap) {
           const share = 1 - Math.exp(-Math.min(0.05, Math.max(0, time - eased)) * 14);
           eased = time;
           for (let month = 0; month < 12; month += 1) {
-            const goal = shown < 0.86 || month === chosen ? 1 : 0;
+            const goal = shown < 0.86 || month === top ? 1 : 0;
             weights[month] += (goal - weights[month]) * share;
           }
         },
@@ -828,7 +794,7 @@ export function createYearScenes(recap, names) {
     createHoursScene(recap),
     createMainScene(recap, names.main),
     ...(recap.rarest ? [createRarestScene(recap, names.rarest)] : []),
-    ...(recap.favorites.length > 1 ? [createFavoritesScene(recap)] : []),
+    ...(recap.favorites.length > 0 ? [createFavoritesScene(recap)] : []),
     createPosterScene({
       period: String(recap.year),
       palettes: recap.palettes,
