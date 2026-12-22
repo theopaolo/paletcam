@@ -9,6 +9,9 @@ import { createSameColorMatcher, getPaletteKeyColor } from "./spectrum.js";
 /** More stripes than this and a day reads as noise at the calendar's cell size. */
 const MAX_DAY_COLORS = 6;
 
+/** Sheets behind a day's print. A day with more catches than that looks full anyway. */
+const MAX_DAY_SHEETS = 3;
+
 /**
  * The colors a day is painted with, light to dark. Every catch gives its
  * strongest color before any gives a second one, so a busy day still shows
@@ -56,42 +59,58 @@ function toStripeStops(colors) {
   return stops.join(", ");
 }
 
+/**
+ * A day as a small pile of prints: a polaroid of the catch that speaks for it,
+ * the date in its border, and a sheet of color behind it for each other catch.
+ */
 function createDayCell(dayGroup, date, { onOpenDay, scrollRoot }) {
-  const colors = pickDayColors(dayGroup.palettes);
+  // The day's favourite, else its latest catch.
+  const cover = dayGroup.palettes.find(isPaletteFavorite) ?? dayGroup.palettes[0];
   const cell = document.createElement("button");
   cell.type = "button";
   cell.className = "calendar-day";
-  const number = document.createElement("span");
-  number.className = "calendar-day-number";
-  number.textContent = String(date.getDate());
-  const stripes = document.createElement("span");
-  stripes.className = "calendar-day-colors";
-  stripes.style.setProperty("--day-stops", toStripeStops(colors));
-  const photo = createPhotoCutout({
-    card: cell,
-    trigger: cell,
-    // The day's favourite speaks for it, else its latest catch.
-    palette: dayGroup.palettes.find(isPaletteFavorite) ?? dayGroup.palettes[0],
-    scrollRoot,
-    onOpenViewer: () => onOpenDay(dayGroup.key, cell),
-  });
-  if (dayGroup.paletteCount > 1) {
-    const badge = document.createElement("span");
-    badge.className = "calendar-day-badge";
-    badge.textContent = String(dayGroup.paletteCount);
-    photo.appendChild(badge);
-  }
-  cell.append(photo, stripes, number);
   cell.setAttribute(
     "aria-label",
     `${new Intl.DateTimeFormat(getIntlLocale(), { dateStyle: "long" }).format(date)} · ${dayGroup.paletteCount}`,
   );
+  // Laid by hand, but the same way every time the calendar opens.
+  cell.style.setProperty("--lean", `${((date.getDate() * 37) % 5) - 2}deg`);
+
+  const sheets = dayGroup.palettes
+    .filter((palette) => palette !== cover)
+    .slice(0, MAX_DAY_SHEETS)
+    .map((palette) => {
+      const sheet = document.createElement("span");
+      sheet.className = "calendar-sheet";
+      sheet.style.backgroundColor = toRgbCss(getPaletteKeyColor(palette).color);
+      return sheet;
+    });
+
+  const print = document.createElement("span");
+  print.className = "calendar-print";
+  const photo = createPhotoCutout({
+    card: cell,
+    trigger: cell,
+    palette: cover,
+    scrollRoot,
+    onOpenViewer: () => onOpenDay(dayGroup.key, cell),
+  });
+  const stripes = document.createElement("span");
+  stripes.className = "calendar-day-colors";
+  stripes.style.setProperty("--print-stops", toStripeStops(cover.colors));
+  stripes.style.setProperty("--day-stops", toStripeStops(pickDayColors(dayGroup.palettes)));
+  const number = document.createElement("span");
+  number.className = "calendar-day-number";
+  number.textContent = String(date.getDate());
+  print.append(photo, stripes, number);
+
+  cell.append(...sheets, print);
   return cell;
 }
 
 /**
- * One month of the calendar: a small print per day, a photo over the colors
- * caught that day. From two months per row only the colors are left. Days without a catch keep their place and stay empty.
+ * One month of the calendar: a pile of prints per day. From two months per row
+ * only the colors caught that day are left. Days without a catch keep their place and stay empty.
  * @param {DayGroup} monthGroup
  * @param {{onOpenDay: (dayKey: string, cell: HTMLElement) => void, scrollRoot: Element | null}} options
  */

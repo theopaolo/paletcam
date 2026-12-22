@@ -39,14 +39,23 @@
   text-align: center;
 }
 
-/* The shape of a small polaroid: a square photo, its colors underneath. */
+/* Room for the piles to spill: the panel clips what leaves it. */
+.collection-grid[data-columns="1"] .collection-calendar {
+  padding-inline: var(--space-4);
+}
+
+.collection-grid[data-columns="1"] .calendar-days {
+  gap: 0.625rem var(--space-8);
+}
+
 .calendar-day {
   position: relative;
+  display: grid;
+  align-items: end;
   aspect-ratio: 3 / 4;
   margin: 0;
-  padding: var(--space-4);
+  padding: 0 0 var(--space-4) var(--space-4);
   border: none;
-  border-radius: var(--radius-sm);
   background: none;
   color: var(--color-text-muted);
   font-family: inherit;
@@ -61,16 +70,66 @@ span.calendar-day {
 
 button.calendar-day {
   appearance: none;
-  display: grid;
-  grid-template-rows: 3fr 1fr;
   padding: 0;
-  overflow: hidden;
   cursor: pointer;
-  transition: scale var(--duration-settle) var(--easing-spring);
 }
 
+/* ── a day's print, and a sheet of color per other catch ── */
+
+.calendar-print,
+.calendar-sheet {
+  position: absolute;
+  inset: 0;
+  border-radius: 1px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+  transition:
+    rotate var(--duration-settle) var(--easing-spring),
+    translate var(--duration-settle) var(--easing-spring);
+}
+
+.calendar-print {
+  display: grid;
+  grid-template-rows: 1fr 5px 0.875rem;
+  padding: 3px 3px 0;
+  background: var(--color-polaroid-shell-light);
+  rotate: calc(var(--lean) / 2);
+  translate: 0 var(--lift, 0);
+}
+
+.calendar-sheet {
+  --turn: 8deg;
+
+  rotate: calc((var(--turn) + var(--lean)) * var(--fan, 1));
+
+  @starting-style {
+    rotate: 0deg;
+  }
+}
+
+.calendar-sheet:nth-child(2 of .calendar-sheet) {
+  --turn: -9deg;
+}
+
+/* The third slips out of the top, a wider turn would cover the next day. */
+.calendar-sheet:nth-child(3 of .calendar-sheet) {
+  --turn: 2deg;
+
+  translate: 0 calc(-4px * var(--fan, 1));
+}
+
+/* A thumb on the pile spreads it. */
 button.calendar-day:active {
-  scale: 0.92;
+  --fan: 1.8;
+  --lift: -3px;
+
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-print,
+  .calendar-sheet {
+    transition: none;
+  }
 }
 
 .calendar-day .palette-swatch-media {
@@ -82,37 +141,15 @@ button.calendar-day:active {
 }
 
 .calendar-day-colors {
-  background: linear-gradient(to right, var(--day-stops));
+  background: linear-gradient(to right, var(--print-stops));
 }
 
 .calendar-day-number {
-  position: absolute;
-  inset: 0 0 auto;
-  padding: var(--space-4) var(--space-4) var(--space-8);
-  background: linear-gradient(rgb(0 0 0 / 50%), transparent);
-  color: var(--color-text-primary);
+  align-self: center;
+  padding-left: 1px;
+  color: var(--color-surface-ink);
   font-weight: 600;
   text-align: left;
-  text-shadow: 0 0 3px rgb(0 0 0 / 80%);
-}
-
-/* How many catches the day holds, from two up. It sits on the photo, so it goes
-   with it when the calendar zooms out. */
-.calendar-day-badge {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  display: grid;
-  place-items: center;
-  min-width: 1rem;
-  height: 1rem;
-  padding-inline: var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--color-camera-readout-bg);
-  color: var(--color-camera-readout-fg);
-  box-shadow: 0 0 3px rgb(0 0 0 / 40%);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
 }
 
 /* Two or three months per row: photos and numbers no longer fit, the colors
@@ -126,7 +163,7 @@ button.calendar-day:active {
 }
 
 .collection-grid:not([data-columns="1"])
-  :is(.calendar-month-count, .calendar-weekday, .calendar-day-number, .palette-swatch-media) {
+  :is(.calendar-month-count, .calendar-weekday, .calendar-sheet, .calendar-day-number, .palette-swatch-media) {
   display: none;
 }
 
@@ -136,9 +173,18 @@ button.calendar-day:active {
 
 .collection-grid:not([data-columns="1"]) .calendar-day {
   aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  font-size: 0;
+}
+
+.collection-grid:not([data-columns="1"]) .calendar-print {
   grid-template-rows: 1fr;
   padding: 0;
-  font-size: 0;
+  background: none;
+  box-shadow: none;
+  rotate: none;
 }
 
 .collection-grid:not([data-columns="1"]) .calendar-day-colors {
