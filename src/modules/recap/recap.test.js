@@ -4,9 +4,11 @@ import {
   createChips,
   formBloom,
   formHeap,
+  formLetters,
   formMonths,
   formPoster,
   formStream,
+  getBrightChips,
   getStream,
 } from "./recap-formations.js";
 import { layoutWall } from "./recap-poster.js";
@@ -80,6 +82,20 @@ describe("formations", () => {
     chips.forEach((_, index) => {
       expect(pose(index, 0).y).toBeGreaterThan(short.art.y);
     });
+  });
+
+  test.each([80, 400])("figures of %i pixels have no hole, greys or not", (count) => {
+    const cells = Array.from({ length: count }, (_, at) => ({
+      x: (at % 20) * 10,
+      y: Math.floor(at / 20) * 10,
+    }));
+    const { formation, extras } = formLetters(chips, cells, 10);
+    const poses = [
+      ...getBrightChips(chips).map((index) => formation.pose(index, 0)),
+      ...extras.map(({ getPose }) => getPose(0)),
+    ];
+    const lit = new Set(poses.filter(({ w }) => w > 0).map(({ x, y }) => `${x} ${y}`));
+    expect(lit.size).toBe(count);
   });
 
   test("the bloom keeps the shades of one color and puts the others away", () => {

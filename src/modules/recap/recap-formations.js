@@ -95,26 +95,46 @@ export function createChips(palettes, keep = []) {
 /** A formation from poses that do not move. @param {Pose[]} poses @param {Partial<Formation>} options */
 const still = (poses, options) => ({ pose: (index) => poses[index], ...options });
 
+/** The chips that show on a dark sheet, all of them when none does. @param {Chip[]} chips @returns {number[]} */
+export function getBrightChips(chips) {
+  const vivid = chips.flatMap((chip, index) => (chip.isVivid ? [index] : []));
+  return vivid.length > 0 ? vivid : chips.map((_, index) => index);
+}
+
 /**
  * Chips as the pixels of some lettering.
  * @param {Chip[]} chips
  * @param {{ x: number, y: number }[]} cells Centers of the lit pixels.
  * @param {number} size
- * @returns {Formation}
+ * @returns {{ formation: Formation, extras: { css: string, getPose: (time: number) => Pose }[] }}
+ *   `extras` are the pixels a small year has no chip for. Without them the figures have holes.
  */
 export function formLetters(chips, cells, size) {
   const width = Math.max(1, ...cells.map(({ x }) => x));
   // Colors run across the word and lean, like light over it.
   const sorted = [...cells].sort((a, b) => a.x + a.y * 0.35 - (b.x + b.y * 0.35));
-  const vivid = chips.flatMap((chip, index) => (chip.isVivid ? [index] : []));
-  const actors = vivid.length > 0 ? vivid : chips.map((_, index) => index);
+  const actors = getBrightChips(chips);
   /** @type {Map<number, { x: number, y: number }[]>} */
   const places = new Map(actors.map((index) => [index, []]));
   sorted.forEach((cell, rank) => {
     places.get(actors[Math.floor((rank / sorted.length) * actors.length)])?.push(cell);
   });
   const face = size * 0.9;
-  return {
+  const getPose = (cell, time) => {
+    // Every few seconds a wave of light turns the chips over, once.
+    const wave = (time * 0.42 - 0.6) % 1.6;
+    const near = Math.abs(wave - (cell.x / width) * 0.8 - (cell.y / width) * 0.15);
+    const fold = near < 0.09 ? 0.5 - 0.5 * Math.cos((near / 0.09) * Math.PI) : 1;
+    return { x: cell.x, y: cell.y, w: face * Math.max(0.08, fold), h: face, r: 0, o: 1 };
+  };
+  const extras = actors.flatMap((index) =>
+    (places.get(index) ?? []).slice(1).map((cell) => ({
+      css: chips[index].css,
+      getPose: (time) => getPose(cell, time),
+    })),
+  );
+  /** @type {Formation} */
+  const formation = {
     duration: 1000,
     stagger: 0.5,
     turns: 2,
@@ -124,13 +144,10 @@ export function formLetters(chips, cells, size) {
       if (!cell) {
         return { ...AWAY, ...sorted[index % sorted.length], w: 0, h: 0 };
       }
-      // Every few seconds a wave of light turns the chips over, once.
-      const wave = (time * 0.42 - 0.6) % 1.6;
-      const near = Math.abs(wave - (cell.x / width) * 0.8 - (cell.y / width) * 0.15);
-      const fold = near < 0.09 ? 0.5 - 0.5 * Math.cos((near / 0.09) * Math.PI) : 1;
-      return { x: cell.x, y: cell.y, w: face * Math.max(0.08, fold), h: face, r: 0, o: 1 };
+      return getPose(cell, time);
     },
   };
+  return { formation, extras };
 }
 
 /** The pixels of some lines of text, as large as the chips at hand allow. */
@@ -154,11 +171,23 @@ export function sampleLetters(lines, box, count) {
     context.fillText(line, 0, top + fontSize * (0.72 + row * 0.84));
   });
   const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+  /** How much of a pixel the figure covers. Its center alone would leave stray ones on the curves. */
+  const getCover = (x, y, size) => {
+    let sum = 0;
+    for (let row = 0; row < 4; row += 1) {
+      for (let column = 0; column < 4; column += 1) {
+        const left = Math.floor(x + ((column + 0.5) / 4 - 0.5) * size);
+        const top = Math.floor(y + ((row + 0.5) / 4 - 0.5) * size);
+        sum += left < width && top < height ? data[(top * width + left) * 4 + 3] : 0;
+      }
+    }
+    return sum / 16 / 255;
+  };
   const collect = (size) => {
     const cells = [];
     for (let y = size / 2; y < height; y += size) {
       for (let x = size / 2; x < width; x += size) {
-        if (data[(Math.floor(y) * width + Math.floor(x)) * 4 + 3] > 110) {
+        if (getCover(x, y, size) > 0.5) {
           cells.push({ x: box.x + x, y: box.y + y });
         }
       }
@@ -167,7 +196,7 @@ export function sampleLetters(lines, box, count) {
   };
   let size = 6;
   let cells = collect(size);
-  // Coarser than 18 px the figures stop reading, a small year then lights fewer.
+  // Coarser than 18 px the figures stop reading.
   while (cells.length > count && size < 18) {
     size += 0.5;
     cells = collect(size);

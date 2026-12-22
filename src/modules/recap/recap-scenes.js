@@ -22,6 +22,7 @@ import {
   formPoster,
   formRibbon,
   formStream,
+  getBrightChips,
   getStream,
   sampleLetters,
 } from "./recap-formations.js";
@@ -205,9 +206,22 @@ function createCoverScene(recap) {
       const { cells, size } = sampleLetters(
         [year.slice(0, 2), year.slice(2)],
         stage.art,
-        chips.length,
+        getBrightChips(chips).length,
       );
-      return { formation: formLetters(chips, cells, size), sheet: DARK.sheet };
+      const { formation, extras } = formLetters(chips, cells, size);
+      return {
+        formation,
+        sheet: DARK.sheet,
+        // They come in as the last chips land.
+        drawUnder(context, shown, time) {
+          context.globalAlpha = Math.max(0, shown * 2 - 1);
+          for (const { css, getPose } of extras) {
+            const { x, y, w, h } = getPose(time);
+            context.fillStyle = css;
+            context.fillRect(x - w / 2, y - h / 2, w, h);
+          }
+        },
+      };
     },
   };
 }
