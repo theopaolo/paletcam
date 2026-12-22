@@ -135,23 +135,40 @@ function rewrite(line, text) {
   }
 }
 
-/** Rolls the figure of a line up to its value. @param {HTMLElement | null} line @param {number} total */
-function countUp(line, total) {
+/**
+ * Sets the figure of a line on drums, like the frame counter of a camera. Each
+ * digit has its own slot, as wide as the digit it stops on, so the words around
+ * it stay put while the drums turn.
+ * @param {HTMLElement | null} line @param {number} total
+ */
+function setOnDrums(line, total) {
   const text = line?.textContent ?? "";
   const figure = total.toLocaleString(getIntlLocale());
-  if (!line || isStill() || !text.includes(figure)) {
+  const at = text.indexOf(figure);
+  if (!line || at < 0) {
     return;
   }
-  const begin = performance.now();
-  const roll = (now) => {
-    const at = Math.min(1, Math.max(0, now - begin) / 900);
-    const value = Math.round(total * (1 - (1 - at) ** 4));
-    line.textContent = text.replace(figure, value.toLocaleString(getIntlLocale()));
-    if (at < 1 && line.isConnected) {
-      window.requestAnimationFrame(roll);
+  let rank = 0;
+  const slots = [...figure].map((character) => {
+    if (!/\d/.test(character)) {
+      return character;
     }
-  };
-  roll(begin);
+    // The further right, the further it turns.
+    const stop = Number(character) + (rank > 0 ? 10 : 0);
+    const slot = create("span", "recap-digit", character);
+    const drum = create(
+      "i",
+      "",
+      Array.from({ length: stop + 1 }, (_, digit) => digit % 10).join("\n"),
+    );
+    drum.style.setProperty("--stop", String(stop));
+    drum.style.setProperty("--rank", String(rank));
+    slot.append(drum);
+    rank += 1;
+    return slot;
+  });
+  line.parentElement?.setAttribute("aria-label", text);
+  line.replaceChildren(text.slice(0, at), ...slots, text.slice(at + figure.length));
 }
 
 /** A catch as a print. @param {Palette | CommunityFeedItem} entry */
@@ -208,6 +225,8 @@ function createHeapScene(recap) {
     title: plural("recap.catches", length),
     line: plural("recap.colors", recap.colorCount),
   });
+  setOnDrums(scene.titleText, length);
+  setOnDrums(scene.lineText, recap.colorCount);
   /** @type {Stage | null} */
   let room = null;
   return {
@@ -216,10 +235,6 @@ function createHeapScene(recap) {
     direct(chips, stage) {
       room = stage;
       return { formation: formHeap(chips, stage), sheet: dye.sheet, isResting: () => true };
-    },
-    onEnter() {
-      countUp(scene.titleText, length);
-      countUp(scene.lineText, recap.colorCount);
     },
     isPlayground: (_, y) => Boolean(room && y > room.height * 0.58),
   };

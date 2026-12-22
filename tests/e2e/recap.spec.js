@@ -63,7 +63,10 @@ test("the year in color tells its figures and ends on its poster", async ({ page
   await expect(page.locator(".recap-scene--cover[data-playing]")).toBeVisible();
 
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".recap-scene--heap[data-playing] .recap-title")).toHaveText(/^5 /);
+  await expect(page.locator(".recap-scene--heap[data-playing] .recap-title")).toHaveAttribute(
+    "aria-label",
+    /^5 /,
+  );
   const count = await page.locator(".recap-scene").count();
   for (let step = 2; step < count; step += 1) {
     await page.keyboard.press("ArrowRight");

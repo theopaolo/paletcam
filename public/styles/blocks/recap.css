@@ -187,6 +187,38 @@
   --wait: 0.1s;
 }
 
+/* A digit of the counter: its slot is held open by the digit it stops on, unseen,
+   and the drum turns behind it. */
+.recap-heading .recap-digit {
+  position: relative;
+  display: inline-block;
+  color: transparent;
+
+  /* a passing 0 is wider than the slot of a 1 */
+  clip-path: inset(0 -0.12em);
+  animation: none;
+}
+
+.recap-digit i {
+  position: absolute;
+  inset: 0 -0.12em auto;
+  color: var(--ink);
+  font-style: normal;
+  text-align: center;
+  white-space: pre;
+  translate: 0 calc(var(--stop) * -1lh);
+}
+
+:where([data-playing="motion"]) .recap-digit i {
+  animation: recap-drum calc(0.8s + var(--rank) * 0.12s) var(--recap-ease) 0.08s backwards;
+}
+
+@keyframes recap-drum {
+  from {
+    translate: 0 0;
+  }
+}
+
 @keyframes recap-rise {
   from {
     translate: 0 110%;
