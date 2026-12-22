@@ -75,6 +75,12 @@ function createDayCell(dayGroup, date, { onOpenDay, scrollRoot }) {
     scrollRoot,
     onOpenViewer: () => onOpenDay(dayGroup.key, cell),
   });
+  if (dayGroup.paletteCount > 1) {
+    const badge = document.createElement("span");
+    badge.className = "calendar-day-badge";
+    badge.textContent = String(dayGroup.paletteCount);
+    photo.appendChild(badge);
+  }
   cell.append(photo, stripes, number);
   cell.setAttribute(
     "aria-label",

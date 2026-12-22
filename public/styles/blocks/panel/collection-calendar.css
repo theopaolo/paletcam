@@ -93,6 +93,26 @@ button.calendar-day:active {
   color: var(--color-text-primary);
   font-weight: 600;
   text-align: left;
+  text-shadow: 0 0 3px rgb(0 0 0 / 80%);
+}
+
+/* How many catches the day holds, from two up. It sits on the photo, so it goes
+   with it when the calendar zooms out. */
+.calendar-day-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-camera-readout-bg);
+  color: var(--color-camera-readout-fg);
+  box-shadow: 0 0 3px rgb(0 0 0 / 40%);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
 }
 
 /* Two or three months per row: photos and numbers no longer fit, the colors
