@@ -243,7 +243,7 @@ export function getStoredPaletteGalleryPreviewAssetSync(palette) {
  * Only the leaving copies carry the palette packet — stored previews are
  * re-rendered from the record anyway, so metadata there would be dead weight.
  */
-async function renderHighQualityPalettePolaroidBlob(palette) {
+export async function renderHighQualityPalettePolaroidBlob(palette) {
   const masterPhotoBlob = await ensurePaletteMasterPhotoBlob(palette);
   if (!(masterPhotoBlob instanceof Blob)) {
     return null;
@@ -421,6 +421,46 @@ export async function exportPalettePolaroidImages(palettes) {
 }
 
 /**
+ * Opens the phone's share sheet on an image.
+ * @param {Blob} blob
+ * @param {string} filename
+ * @param {string} title
+ * @returns {Promise<ShareResult>}
+ */
+export async function shareImageBlob(blob, filename, title) {
+  if (!navigator.share || typeof File !== "function") {
+    return { status: "unsupported" };
+  }
+
+  try {
+    const file = new File([blob], filename, {
+      type: blob.type || "image/jpeg",
+      lastModified: Date.now(),
+    });
+
+    if (navigator.canShare) {
+      try {
+        if (!navigator.canShare({ files: [file] })) {
+          return { status: "unsupported" };
+        }
+      } catch (_error) {
+        return { status: "unsupported" };
+      }
+    }
+
+    await navigator.share({ files: [file], title });
+    return { status: "shared" };
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      return { status: "cancelled" };
+    }
+
+    console.error("Failed to share image:", error);
+    return { status: "error" };
+  }
+}
+
+/**
  * @param {Palette} palette
  * @returns {Promise<ShareResult>}
  */
@@ -436,33 +476,8 @@ export async function sharePalettePolaroidImage(palette) {
     }
 
     const ext = blob.type === "image/webp" ? "webp" : "jpg";
-    const file = new File([blob], `palette-${palette.id}.${ext}`, {
-      type: blob.type || "image/jpeg",
-      lastModified: Date.now(),
-    });
-
-    const shareData = {
-      files: [file],
-      title: "Palette",
-    };
-
-    if (navigator.canShare) {
-      try {
-        if (!navigator.canShare({ files: [file] })) {
-          return { status: "unsupported" };
-        }
-      } catch (_error) {
-        return { status: "unsupported" };
-      }
-    }
-
-    await navigator.share(shareData);
-    return { status: "shared" };
+    return shareImageBlob(blob, `palette-${palette.id}.${ext}`, "Palette");
   } catch (error) {
-    if (error?.name === "AbortError") {
-      return { status: "cancelled" };
-    }
-
     console.error("Failed to share palette image:", error);
     return { status: "error" };
   }

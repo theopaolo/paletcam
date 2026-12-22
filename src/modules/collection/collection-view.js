@@ -3,6 +3,7 @@
  * @property {(HTMLElement & { panelTitle: string }) | null} panel
  * @property {HTMLElement | null} grid
  * @property {HTMLElement | null} tally
+ * @property {HTMLElement | null} year
  * @property {HTMLElement | null} viewGridButton
  * @property {HTMLElement | null} viewBandsButton
  * @property {HTMLElement | null} viewSwatchButton
@@ -28,6 +29,7 @@ export function createCollectionView(documentRef) {
     ),
     grid: documentRef.getElementById("collectionGrid"),
     tally: documentRef.getElementById("collectionTally"),
+    year: documentRef.getElementById("collectionYear"),
     viewGridButton: documentRef.getElementById("collectionViewGridButton"),
     viewBandsButton: documentRef.getElementById("collectionViewBandsButton"),
     viewSwatchButton: documentRef.getElementById("collectionViewSwatchButton"),

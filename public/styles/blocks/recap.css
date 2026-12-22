@@ -1,0 +1,533 @@
+/* A month or a year in color. The chips, the sheets and the photos of the
+   poster are painted on .recap-stage by recap-stage.js. This file dresses what
+   lies over it: the words, the prints and the controls. Entrances hang on
+   [data-playing], exits on [data-leaving], and --out follows a dragging finger
+   from 0 to 1. */
+
+.recap {
+  /* Quick to leave, long to settle, like the chips. */
+  --recap-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* A damped spring (ζ 0.72), for things held in a hand. */
+  --recap-spring: linear(
+    0, 0.05, 0.168, 0.318, 0.473, 0.618, 0.741, 0.84, 0.915, 0.968, 1.002, 1.022,
+    1.031, 1.033, 1.03, 1.025, 1.019, 1.014, 1.009, 1.005, 1
+  );
+
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-family-body);
+  touch-action: none;
+  user-select: none;
+}
+
+.recap::backdrop {
+  background: none;
+}
+
+.recap button {
+  appearance: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.recap img {
+  -webkit-user-drag: none;
+}
+
+.recap-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+:is(.recap-stage, .recap-scene) {
+  translate: var(--give, 0) 0;
+  transition: translate 0.45s var(--recap-spring);
+}
+
+.is-dragging :is(.recap-stage, .recap-scene) {
+  transition: none;
+}
+
+/* ── controls, in the ink of the sheet under them ── */
+
+.recap-progress,
+:is(.recap-close, .recap-pause) {
+  color: var(--ink);
+  transition:
+    color var(--duration-fast) var(--easing-standard),
+    opacity var(--duration-fast) var(--easing-standard);
+}
+
+.recap-progress {
+  position: absolute;
+  inset: calc(env(safe-area-inset-top) + var(--space-24)) 7.25rem auto var(--space-24);
+  z-index: 2;
+  display: flex;
+  gap: var(--space-4);
+  pointer-events: none;
+}
+
+.recap-progress i {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, currentcolor 22%, transparent);
+  overflow: hidden;
+}
+
+/* Filled by recap-deck.js while its scene is on. */
+.recap-progress b {
+  display: block;
+  height: 100%;
+  background: currentcolor;
+  scale: 0 1;
+  transform-origin: 0 50%;
+}
+
+.recap-progress .is-done b {
+  scale: 1 1;
+}
+
+.recap :is(.recap-close, .recap-pause) {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--space-4));
+  right: var(--space-16);
+  z-index: 2;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+}
+
+:is(.recap-close, .recap-pause)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentcolor;
+  mask: var(--icon) center / 1.125rem no-repeat;
+}
+
+.recap-close {
+  --icon: url("/icons/close.svg");
+}
+
+.recap-pause {
+  --icon: url("/icons/pause.svg");
+}
+
+.recap-pause.is-paused {
+  --icon: url("/icons/play.svg");
+}
+
+/* Beside the close button, at the end of the bars it stops. */
+.recap .recap-pause {
+  right: calc(var(--space-16) + 2.75rem);
+}
+
+.recap .recap-pause[hidden] {
+  display: none;
+}
+
+.recap.is-leaving :is(.recap-progress, .recap-close, .recap-pause) {
+  opacity: 0;
+}
+
+/* ── words ── */
+
+.recap-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-24);
+  padding: calc(env(safe-area-inset-top) + 4.5rem) var(--space-24)
+    calc(env(safe-area-inset-bottom) + var(--space-24));
+  color: var(--ink);
+  visibility: hidden;
+}
+
+.recap-scene:is([data-playing], [data-leaving]) {
+  visibility: visible;
+}
+
+.recap-heading {
+  display: grid;
+  gap: var(--space-4);
+  opacity: calc(1 - var(--out, 0));
+  translate: 0 calc(var(--out, 0) * -1.25rem);
+}
+
+/* The edge each line rises from behind, with room for accents and tails. */
+.recap-heading > * {
+  margin: 0;
+  padding-block: 0.08em 0.14em;
+  overflow: clip;
+}
+
+.recap-heading > * > span {
+  display: block;
+}
+
+.recap-eyebrow,
+.recap-line {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+/* No token above 2rem: these are read like a poster. */
+.recap-title,
+.recap-scene--heap .recap-line {
+  font-size: clamp(2.75rem, 14vw, 4.25rem);
+  font-weight: 600;
+  line-height: 0.98;
+}
+
+.recap-scene--cover .recap-title {
+  font-size: var(--font-size-xl);
+}
+
+:where([data-playing="motion"]) .recap-heading > * > span {
+  animation: recap-rise 0.62s var(--recap-ease) var(--wait, 0s) backwards;
+}
+
+.recap-heading > :nth-child(2) {
+  --wait: 0.05s;
+}
+
+.recap-heading > :nth-child(3) {
+  --wait: 0.1s;
+}
+
+/* A digit of the counter: its slot is held open by the digit it stops on, unseen,
+   and the drum turns behind it. */
+.recap-figure {
+  display: block;
+  font-size: clamp(3.25rem, 18vw, 5.25rem);
+  line-height: 0.92;
+  white-space: nowrap;
+}
+
+.recap-unit {
+  display: block;
+  font-size: var(--font-size-lg);
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.recap-digit {
+  position: relative;
+  display: inline-block;
+  color: transparent;
+
+  /* a passing 0 is wider than the slot of a 1 */
+  clip-path: inset(0 -0.12em);
+}
+
+.recap-digit i {
+  position: absolute;
+  inset: 0 -0.12em auto;
+  color: var(--ink);
+  font-style: normal;
+  text-align: center;
+  white-space: pre;
+  translate: 0 calc(var(--stop) * -1lh);
+}
+
+:where([data-playing="motion"]) .recap-digit i {
+  animation: recap-drum calc(0.8s + var(--rank) * 0.12s) var(--recap-ease) 0.08s backwards;
+}
+
+@keyframes recap-drum {
+  from {
+    translate: 0 0;
+  }
+}
+
+@keyframes recap-rise {
+  from {
+    translate: 0 110%;
+  }
+}
+
+.recap-scene[data-leaving] {
+  pointer-events: none;
+}
+
+.recap-scene[data-leaving] .recap-heading {
+  opacity: 0;
+  translate: 0 -1.25rem;
+  transition:
+    opacity 0.14s linear,
+    translate 0.2s ease-in;
+}
+
+.recap-art {
+  position: relative;
+  min-height: 0;
+}
+
+.recap-art > * {
+  opacity: calc(1 - var(--out, 0));
+}
+
+.recap-scene[data-leaving] .recap-art > * {
+  opacity: 0;
+  transition: opacity 0.14s linear;
+}
+
+/* ── months: the columns stand on their initials ── */
+
+.recap-scene--months .recap-art {
+  display: flex;
+}
+
+.recap-month {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  min-width: 0;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+
+.recap-month.is-top {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+[data-playing="motion"] :is(.recap-month, .recap-mark) {
+  animation: recap-appear 0.3s var(--easing-standard) 0.45s backwards;
+}
+
+@keyframes recap-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── temperature: a name over the crest, one under the trough ── */
+
+.recap-mark {
+  position: absolute;
+  translate: -50% -50%;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ── prints ── */
+
+.recap-print {
+  position: absolute;
+  top: calc(50% - var(--print) * 0.61);
+  left: calc(50% - var(--print) / 2);
+  display: block;
+  width: var(--print);
+  aspect-ratio: 1 / var(--print-ratio, 1.22);
+  border-radius: var(--radius-sm);
+  background: var(--color-polaroid-shell-light);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 28%);
+}
+
+.recap-print img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+
+  /* A finger held on a print stops the story, iOS would lift the picture out. */
+  -webkit-touch-callout: none;
+}
+
+/* Laid on the sheet its own color has just become. */
+:where(.recap-scene--rarest) .recap-print {
+  --print: min(64vw, 40vh);
+
+  rotate: -3deg;
+}
+
+:where([data-playing="motion"] .recap-art) > .recap-print {
+  animation: recap-lay 0.6s var(--recap-spring) 0.08s backwards;
+}
+
+@keyframes recap-lay {
+  from {
+    opacity: 0;
+    rotate: 7deg;
+    scale: 1.35;
+  }
+}
+
+.recap-fan {
+  position: absolute;
+  inset: 0 calc(var(--space-24) * -1);
+  isolation: isolate;
+}
+
+.recap-fan .recap-print {
+  --print: min(56vw, 36vh);
+
+  z-index: var(--i);
+  transform-origin: 50% 100%;
+  rotate: calc(var(--spread) * 7deg);
+  translate: calc(var(--spread) * 4.5vw) calc(max(var(--spread), -1 * var(--spread)) * 1vh);
+  transition:
+    rotate 0.45s var(--recap-spring),
+    translate 0.45s var(--recap-spring);
+}
+
+/* Dealt as one closed pack, then opened by the thumb. */
+[data-playing="motion"] .recap-fan .recap-print {
+  animation:
+    recap-deal 0.5s var(--recap-ease) calc(0.1s + var(--i) * 0.02s) backwards,
+    recap-open 0.7s var(--recap-spring) 0.34s backwards;
+}
+
+@keyframes recap-deal {
+  from {
+    top: 130%;
+  }
+}
+
+@keyframes recap-open {
+  from {
+    rotate: 0deg;
+    translate: 0 0;
+  }
+}
+
+/* ── the poster ── */
+
+.recap-scene--poster {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.recap-scene--poster .recap-art {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-24);
+}
+
+.recap-paper {
+  width: min(100vw - 3rem, (100dvh - 14rem) * 0.8);
+  aspect-ratio: 4 / 5;
+}
+
+.recap-paper img {
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 14px 40px rgb(0 0 0 / 26%);
+}
+
+:not([data-state="ready"]) > .recap-art > .recap-paper img {
+  visibility: hidden;
+}
+
+/* Held up for a moment once it is finished. */
+[data-state="ready"][data-playing="motion"] .recap-paper img {
+  animation: recap-hold 0.7s var(--recap-spring);
+}
+
+@keyframes recap-hold {
+  30% {
+    rotate: -1.2deg;
+    scale: 1.03;
+  }
+}
+
+.recap-status {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+  text-align: center;
+}
+
+.recap-status:empty {
+  display: none;
+}
+
+.recap-actions {
+  display: flex;
+  gap: var(--space-8);
+  min-height: 2.75rem;
+}
+
+.recap .recap-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 2.75rem;
+  padding: 0 var(--space-16);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  transition: scale var(--duration-settle) var(--easing-spring);
+}
+
+.recap .recap-action.is-main {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.recap-action:active {
+  scale: 0.95;
+}
+
+.recap-action svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentcolor;
+}
+
+.recap-status .recap-action {
+  margin: var(--space-16) auto 0;
+}
+
+:not([data-state="ready"]) > .recap-art > .recap-actions {
+  visibility: hidden;
+}
+
+[data-state="ready"][data-playing="motion"] .recap-action {
+  animation: recap-pop 0.45s var(--recap-spring) 0.15s backwards;
+}
+
+[data-state="ready"][data-playing="motion"] .recap-action + .recap-action {
+  animation-delay: 0.2s;
+}
+
+@keyframes recap-pop {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+
+/* The entrances and the moves are left out by recap-deck.js. */
+@media (prefers-reduced-motion: reduce) {
+  .recap :is(.recap-stage, .recap-scene, .recap-print) {
+    transition: none;
+  }
+}

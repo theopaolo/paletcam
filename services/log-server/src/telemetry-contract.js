@@ -125,6 +125,14 @@ const EVENT_FIELDS = Object.freeze({
     sourceAttempts: "source-attempts",
     sourceKind: "source-kind",
   },
+  "Failed to open a recap.": {
+    errorCode: "error-code",
+    errorName: "error-name",
+  },
+  "Failed to render a recap poster.": {
+    errorCode: "error-code",
+    errorName: "error-name",
+  },
   "Failed to load palette viewer.": {
     errorCode: "error-code",
     errorName: "error-name",

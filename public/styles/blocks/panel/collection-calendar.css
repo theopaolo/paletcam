@@ -1,0 +1,40 @@
+/* The year, in its own colors, above every view of the collection. */
+.calendar-year {
+  appearance: none;
+  display: flex;
+  width: 100%;
+  margin-bottom: var(--space-16);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  text-align: right;
+  cursor: pointer;
+}
+
+.calendar-year strong {
+  /* No token this large: the figures are a picture here. */
+  font-size: 4.5rem;
+  font-weight: 600;
+  line-height: 0.9;
+  background: linear-gradient(to right, var(--stops));
+  background-clip: text;
+  color: transparent;
+  transition: scale var(--duration-settle) var(--easing-spring);
+  transform-origin: left;
+}
+
+.calendar-year:active strong {
+  scale: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-year strong {
+    transition: none;
+  }
+}

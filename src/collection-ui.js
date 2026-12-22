@@ -39,6 +39,7 @@ import {
 import { createCollectionViewerCoordinator } from "./modules/collection/collection-viewer-coordinator.js";
 import { createDeletionSettlementCoordinator } from "./modules/collection/deletion-settlement-coordinator.js";
 import { createGalleryPresenter } from "./modules/collection/gallery-presenter.js";
+import { createCalendarYear } from "./modules/collection/calendar.js";
 import { createModerationSyncController } from "./modules/collection/moderation-sync-controller.js";
 import { createPaletteOutputCommands } from "./modules/collection/palette-output-commands.js";
 import {
@@ -72,12 +73,15 @@ import { dismissToast, showToast, showUndoToast } from "./modules/toast-ui.js";
 import { detentFeedback } from "./modules/ui-feedback.js";
 import { deletePalette, getSavedPalettes, setPaletteFavorites } from "./palette-storage.js";
 import { requestBackupFlush } from "./backup-service.js";
+import { fetchCommunityCollection } from "./community-api.js";
+import { getPalettesOf, getWrapYear, MIN_YEAR_CATCHES } from "./modules/recap/recap-stats.js";
 
 const collectionView = createCollectionView(document);
 const {
   panel: collectionPanel,
   grid: collectionGrid,
   tally: collectionTally,
+  year: collectionYear,
   viewGridButton: collectionViewGridButton,
   viewBandsButton: collectionViewBandsButton,
   viewSwatchButton: collectionViewSwatchButton,
@@ -97,6 +101,9 @@ const {
 const collectionSelectionPublishLabel =
   collectionSelectionPublish?.querySelector(".palette-action-label") ?? null;
 const DELETE_UNDO_DURATION_MS = 5000;
+const COLLECTED_PAGE_SIZE = 48;
+/** 480 collected catches, enough to tell whose the reader collects. */
+const MAX_COLLECTED_PAGES = 10;
 const pendingDeletionIds = new Set();
 // Ids deleted for good in this session. The direct viewer works on a snapshot
 // of the collection, and a committed delete leaves `pendingDeletionIds`.
@@ -407,9 +414,21 @@ function syncCollectionTally() {
         });
 }
 
+/** The way into the year in color, above every view, whatever the filters show. */
+function syncCollectionYear() {
+  const year = String(getWrapYear());
+  const caught = getPalettesOf(currentPalettes, year).filter(({ colors }) => colors?.length > 0);
+  collectionYear?.replaceChildren(
+    ...(caught.length >= MIN_YEAR_CATCHES
+      ? [createCalendarYear(year, caught, openCollectionRecap)]
+      : []),
+  );
+}
+
 function syncCollectionPanelChrome() {
   setCollectionPanelTitle(buildCollectionPanelTitle(currentPalettes.length));
   syncCollectionTally();
+  syncCollectionYear();
   galleryPresenter.syncHeader();
   syncCollectionFilterChips();
 }
@@ -771,6 +790,54 @@ async function openCollectionPaletteViewer(paletteId, returnFocusTarget = null) 
       return;
     }
     reportAppError(error, { logMessage: "Failed to load palette viewer." });
+    showToast(t("collection.loadErrorToast"), { variant: "error", duration: 1800 });
+  }
+}
+
+/** The community catches the reader collected, none when signed out. */
+async function loadCollectedCatches() {
+  const session = getCurrentCommunitySession();
+  /** @type {CommunityFeedItem[]} */
+  const items = [];
+  let after = null;
+  if (session?.token) {
+    for (let page = 0; page < MAX_COLLECTED_PAGES; page += 1) {
+      const { items: pageItems, nextCursor } = await fetchCommunityCollection({
+        token: session.token,
+        after,
+        limit: COLLECTED_PAGE_SIZE,
+        signal: collectionLifecycle.signal,
+      });
+      items.push(...pageItems);
+      after = nextCursor;
+      if (!after) {
+        break;
+      }
+    }
+  }
+  return { items, ownName: session?.user?.name ?? "" };
+}
+
+/**
+ * Opens the year in color, over every catch of it: filters narrow what the
+ * gallery shows, not what happened.
+ * @param {string} period "2026" @param {Element | null} origin
+ */
+async function openCollectionRecap(period, origin) {
+  if (selectionState.isActive()) {
+    return;
+  }
+  detentFeedback("look");
+  try {
+    const { openRecap } = await import("./modules/recap/recap.js");
+    await openRecap({
+      period,
+      palettes: currentPalettes,
+      origin,
+      loadCollected: loadCollectedCatches,
+    });
+  } catch (error) {
+    reportAppError(error, { logMessage: "Failed to open a recap." });
     showToast(t("collection.loadErrorToast"), { variant: "error", duration: 1800 });
   }
 }

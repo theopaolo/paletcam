@@ -42,6 +42,7 @@ describe("collection view factory", () => {
     expect(documentStub.queriedIds).toEqual([
       "collectionGrid",
       "collectionTally",
+      "collectionYear",
       "collectionViewGridButton",
       "collectionViewBandsButton",
       "collectionViewSwatchButton",
