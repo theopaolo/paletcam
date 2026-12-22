@@ -1,5 +1,6 @@
 import { toRgbCss } from "../color-format.js";
 import { rgbToOklab, rgbToOklch } from "../color-space-oklch.js";
+import { getWarmth } from "./recap-stats.js";
 
 /**
  * The actors of a recap: one paper chip per color caught. The same chips stand
@@ -12,7 +13,7 @@ import { rgbToOklab, rgbToOklch } from "../color-space-oklch.js";
  * @property {string} back The other side of the paper, seen while it turns.
  * @property {Palette} palette
  * @property {number} month
- * @property {number} hour
+ * @property {number} when 0 to 1 through its year.
  * @property {number} hue 0 to 1 around the wheel. Greys come first, darkest
  *   first: they are painted under the others and stand at the foot of a pile.
  * @property {boolean} isVivid A color, and one that shows on a dark sheet.
@@ -47,6 +48,12 @@ function getHueRank({ r, g, b }) {
   return c < 0.05 ? l * 0.12 : 0.12 + (((h + 10) % 360) / 360) * 0.88;
 }
 
+/** Months count alike, so a date falls where its month is drawn. @param {Date} date */
+function getYearShare(date) {
+  const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  return (date.getMonth() + (date.getDate() - 0.5) / days) / 12;
+}
+
 /**
  * The chips of some catches in hue order. A large collection sends an even
  * share of its colors, `keep` always comes along.
@@ -66,7 +73,7 @@ export function createChips(palettes, keep = []) {
         back: toRgbCss({ r: dim(color.r), g: dim(color.g), b: dim(color.b) }),
         palette,
         month: date.getMonth(),
-        hour: date.getHours(),
+        when: getYearShare(date),
         hue: getHueRank(color),
         isVivid: l > 0.42 && c > 0.05,
         seed: Math.random(),
@@ -274,66 +281,87 @@ export function formMonths(chips, { art }, { getWeight }) {
   };
 }
 
+/** A year whose months differ less than this in warmth is drawn as calm as it was. */
+const CALM_RANGE = 0.05;
+
 /**
- * A clock whose rays go as far as the busiest hours let them inside the sheet.
- * It sits low: the busiest hour points up.
- * @param {Stage} stage @param {number[]} counts Chips per hour. @param {number} topHour
+ * The course of a stream that rises with warm colors and sinks with cool ones.
+ * @param {Stage} stage @param {number[]} curve Warmth per month.
  */
-export function getDial({ art }, counts, topHour) {
-  const hub = art.w * 0.17;
-  const x = art.x + art.w / 2;
-  const y = art.y + art.h * 0.6;
-  const room = (hour) => {
-    const angle = ((hour - topHour) / 24) * TAU;
-    const across = Math.abs(Math.sin(angle)) * (art.w / 2) ** -1;
-    const down = Math.cos(angle);
-    const along = down > 0 ? down / (y - art.y - 22) : -down / (art.y + art.h - y);
-    return 1 / Math.max(across, along) - hub;
+export function getStream({ width, art }, curve) {
+  const thick = art.h * 0.34;
+  // Room for a name over the crest and one under the trough.
+  const margin = 28 + thick / 2;
+  const high = Math.max(...curve);
+  const low = Math.min(...curve);
+  const middle = (high + low) / 2;
+  const reach = art.h / 2 - margin;
+  const range = Math.max(high - low, CALM_RANGE);
+  return {
+    width,
+    thick,
+    /** The middle of the stream. @param {number} when 0 to 1 through the year. */
+    getY(when) {
+      const at = Math.min(11, Math.max(0, when * 12 - 0.5));
+      const month = Math.floor(at);
+      const share = 0.5 - 0.5 * Math.cos((at - month) * Math.PI);
+      const from = curve[month];
+      const warmth = from + ((curve[month + 1] ?? from) - from) * share;
+      return art.y + art.h / 2 - ((warmth - middle) / range) * 2 * reach;
+    },
   };
-  const brick = Math.min(
-    18,
-    ...counts.flatMap((count, hour) => (count > 0 ? [room(hour) / count] : [])),
-  );
-  return { x, y, hub, brick, tip: hub + brick * counts[topHour] };
-}
-
-/** @param {Chip[]} chips */
-export function countHours(chips) {
-  const counts = new Array(24).fill(0);
-  for (const { hour } of chips) {
-    counts[hour] += 1;
-  }
-  return counts;
 }
 
 /**
- * The columns bent around a clock: a ray per hour, the busiest one at the top.
- * @param {Chip[]} chips @param {ReturnType<typeof getDial>} dial @param {number} topHour
+ * The colors of the year in the order they were caught, from one edge of the
+ * sheet to the other, the warm ones floating on the cool ones.
+ * @param {Chip[]} chips @param {ReturnType<typeof getStream>} stream
  * @returns {Formation}
  */
-export function formHours(chips, { x, y, hub, brick }, topHour) {
-  const laid = new Array(24).fill(0);
-  const levels = chips.map(({ hour }) => laid[hour]++);
-  const gap = brick > 6 ? 1 : 0;
-  const poses = chips.map(({ hour }, index) => {
-    const angle = ((hour - topHour) / 24) * TAU;
-    const reach = hub + brick * (levels[index] + 0.5);
-    return {
-      x: x + Math.sin(angle) * reach,
-      y: y - Math.cos(angle) * reach,
-      // Rays widen as they leave the hub, like petals.
-      w: ((TAU * (hub + (reach - hub) * 0.6)) / 24) * 0.8,
-      h: brick - gap + (gap ? 0 : 0.5),
-      r: angle,
-      o: 1,
-    };
+export function formStream(chips, { width, thick, getY }) {
+  const slots = Math.min(36, Math.max(6, Math.round(chips.length / 5)));
+  /** @type {number[][]} */
+  const caught = Array.from({ length: slots }, () => []);
+  chips.forEach(({ when }, index) => {
+    caught[Math.min(slots - 1, Math.floor(when * slots))].push(index);
   });
-  return still(poses, {
+  const columns = caught.flatMap((members, slot) =>
+    members.length > 0 ? [{ members, slot }] : [],
+  );
+  /** @type {Pose[]} */
+  const poses = [];
+  columns.forEach(({ members, slot }, position) => {
+    // Days without a catch are covered by those around them: the stream has no hole.
+    const before = columns[position - 1];
+    const after = columns[position + 1];
+    const left = before ? (before.slot + slot + 1) / 2 / slots : 0;
+    const right = after ? (after.slot + slot + 1) / 2 / slots : 1;
+    const when = (left + right) / 2;
+    const h = thick / members.length;
+    const top = getY(when) - thick / 2;
+    members
+      .sort((one, other) => getWarmth(chips[other].color) - getWarmth(chips[one].color))
+      .forEach((index, level) => {
+        poses[index] = {
+          x: when * width,
+          y: top + h * (level + 0.5),
+          w: (right - left) * width - 1,
+          h: h > 5 ? h - 1 : h + 0.5,
+          r: 0,
+          o: 1,
+        };
+      });
+  });
+  return {
     duration: 1050,
-    stagger: 0.4,
-    turns: 0,
-    order: (index) => ((chips[index].hour - topHour + 24) % 24) / 24,
-  });
+    stagger: 0.45,
+    turns: 1,
+    order: (index) => poses[index].x / width,
+    pose(index, time) {
+      const pose = poses[index];
+      return { ...pose, y: pose.y + Math.sin(time * 1.3 - (pose.x / width) * 7) * 4 };
+    },
+  };
 }
 
 /**

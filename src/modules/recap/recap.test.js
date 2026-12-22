@@ -1,14 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  countHours,
   createChips,
   formBloom,
   formHeap,
-  formHours,
   formMonths,
   formPoster,
-  getDial,
+  formStream,
+  getStream,
 } from "./recap-formations.js";
 import { layoutWall } from "./recap-poster.js";
 import {
@@ -62,12 +61,12 @@ describe("formations", () => {
     expect(sent.some(({ color }) => color === rare)).toBe(true);
   });
 
-  test("piles, columns and rays stay on the screen", () => {
-    const dial = getDial(stage, countHours(chips), 17);
+  test("piles, columns and streams stay on the screen", () => {
+    const stream = getStream(stage, [-0.1, 0, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 0]);
     for (const formation of [
       formHeap(chips, stage),
       formMonths(chips, stage, { getWeight: () => 1 }),
-      formHours(chips, dial, 17),
+      formStream(chips, stream),
     ]) {
       chips.forEach((_, index) => {
         expect(isInside(formation.pose(index, 0))).toBe(true);
@@ -126,7 +125,6 @@ describe("buildYearRecap", () => {
     expect(recap?.main.palettes).toHaveLength(4);
     expect(recap?.rarest?.color).toEqual(BLUE);
     expect(recap?.topMonth.month).toBe(7);
-    expect(recap?.topHour.hour).toBe(17);
     expect(recap?.favorites).toHaveLength(1);
     expect(recap?.colorCount).toBe(10);
   });
@@ -135,6 +133,29 @@ describe("buildYearRecap", () => {
     expect(buildYearRecap(palettes, 2025)).toBeNull();
     const grey = Array.from({ length: 5 }, () => catchOn(1, [INK]));
     expect(buildYearRecap(grey, 2026)?.main.color).toEqual(INK);
+  });
+});
+
+describe("the temperature of a year", () => {
+  test("rises with red, sinks with blue, and an empty month lies in between", () => {
+    const palettes = [2, 2, 2, 6, 6, 6].map((month) => catchOn(month, [month === 2 ? BLUE : RED]));
+    const { temperature } = /** @type {any} */ (buildYearRecap(palettes, 2026));
+    expect(temperature).toMatchObject({ warmest: 5, coolest: 1 });
+    const [january, february, , april, , june] = temperature.curve;
+    expect(january).toBe(february);
+    expect(april).toBeCloseTo((february + june) / 2);
+    const stage = { width: 393, height: 852, art: { x: 24, y: 240, w: 345, h: 580 } };
+    const { getY } = getStream(stage, temperature.curve);
+    expect(getY(5.5 / 12)).toBeLessThan(getY(1.5 / 12));
+  });
+
+  test("one odd catch does not make the peak, and a single month has no story", () => {
+    const orange = { r: 240, g: 110, b: 20 };
+    const steady = Array.from({ length: 12 }, () => catchOn(7, [{ r: 225, g: 105, b: 30 }]));
+    const cool = Array.from({ length: 12 }, () => catchOn(1, [BLUE]));
+    const recap = buildYearRecap([...steady, ...cool, catchOn(3, [orange])], 2026);
+    expect(recap?.temperature?.warmest).toBe(6);
+    expect(buildYearRecap(steady, 2026)?.temperature).toBeNull();
   });
 });
 

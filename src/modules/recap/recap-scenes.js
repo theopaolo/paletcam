@@ -13,17 +13,16 @@ import { loadImageElementAsset } from "../image-element-loader.js";
 import { isIOSDevice } from "../platform.js";
 import { detentFeedback } from "../ui-feedback.js";
 import {
-  countHours,
   formBloom,
   formHalo,
   formHeap,
-  formHours,
   formLetters,
   formLoner,
   formMonths,
   formPoster,
   formRibbon,
-  getDial,
+  formStream,
+  getStream,
   sampleLetters,
 } from "./recap-formations.js";
 import { planPoster, renderRecapPoster } from "./recap-poster.js";
@@ -276,53 +275,46 @@ function createMonthsScene(recap) {
   };
 }
 
+/** Warmth around which a year is neither warm nor cool. */
+const TEMPERATE = 0.01;
+
 /** @param {YearRecap} recap @returns {RecapScene} */
-function createHoursScene(recap) {
+function createTemperatureScene(recap) {
+  const { mean, curve, warmest, coolest } = /** @type {NonNullable<YearRecap["temperature"]>} */ (
+    recap.temperature
+  );
   const dye = dyePale(recap.sheetColors[4] ?? recap.sheetColors[2] ?? recap.main.color);
-  const { hour: top, palettes } = recap.topHour;
-  const scene = createScene("hours", dye, {
-    eyebrow: t("recap.hour.eyebrow"),
-    title: formatDate(new Date(recap.year, 0, 1, top), { hour: "numeric" }),
-    line: plural("recap.hour.line", palettes.length),
+  const nameOf = (month) => formatDate(new Date(recap.year, month, 1), { month: "long" });
+  const mood = mean > TEMPERATE ? "warm" : mean < -TEMPERATE ? "cool" : "temperate";
+  const scene = createScene("temperature", dye, {
+    eyebrow: t("recap.temperature.eyebrow"),
+    title: t(`recap.temperature.${mood}`),
+    line: t("recap.temperature.line", { warmest: nameOf(warmest), coolest: nameOf(coolest) }),
   });
-  const marks = [0, 6, 12, 18].map((hour) => {
-    const mark = create("span", "recap-hour", String(hour));
+  const marks = [
+    { month: warmest, side: -1 },
+    { month: coolest, side: 1 },
+  ].map(({ month, side }) => {
+    const mark = create("span", "recap-mark", nameOf(month));
+    // The line above says it already.
+    mark.setAttribute("aria-hidden", "true");
     scene.art.append(mark);
-    return { mark, angle: ((hour - top) / 24) * Math.PI * 2 };
+    return { mark, month, side };
   });
-  const notch = create("i", "recap-notch");
-  scene.art.append(notch);
   return {
     ...scene,
     textAt: 260,
     direct(chips, stage) {
-      const dial = getDial(stage, countHours(chips), top);
-      const put = (element, angle, reach) => {
-        element.style.left = `${dial.x - stage.art.x + Math.sin(angle) * reach}px`;
-        element.style.top = `${dial.y - stage.art.y - Math.cos(angle) * reach}px`;
-      };
-      for (const { mark, angle } of marks) {
-        put(mark, angle, dial.hub - 18);
+      const { art } = stage;
+      const stream = getStream(stage, curve);
+      for (const { mark, month, side } of marks) {
+        const when = (month + 0.5) / 12;
+        const half = mark.offsetWidth / 2;
+        const x = Math.min(art.w - half, Math.max(half, when * stage.width - art.x));
+        mark.style.left = `${x}px`;
+        mark.style.top = `${stream.getY(when) - art.y + side * (stream.thick / 2 + 18)}px`;
       }
-      put(notch, 0, dial.tip + 14);
-      return {
-        formation: formHours(chips, dial, top),
-        sheet: dye.sheet,
-        isResting: () => true,
-        // The quiet hours keep a tick, or it would not read as a clock.
-        drawUnder(context, shown) {
-          context.globalAlpha = 0.35 * Math.max(0, shown * 2 - 1);
-          context.fillStyle = dye.ink;
-          for (let hour = 0; hour < 24; hour += 1) {
-            const angle = (hour / 24) * Math.PI * 2;
-            context.save();
-            context.translate(dial.x, dial.y);
-            context.rotate(angle);
-            context.fillRect(-1, -dial.hub - 7, 2, 7);
-            context.restore();
-          }
-        },
-      };
+      return { formation: formStream(chips, stream), sheet: dye.sheet };
     },
   };
 }
@@ -780,7 +772,7 @@ export function createPosterScene({ period, palettes, color }) {
 }
 
 /**
- * How many, when, which one, the odd one out, the ones kept, and all of it on
+ * How many, when, how warm, which one, the odd one out, the ones kept, and all of it on
  * a page.
  * @param {YearRecap} recap
  * @param {{ main: string, rarest: string }} names Of the two colors called by name.
@@ -791,7 +783,7 @@ export function createYearScenes(recap, names) {
     createCoverScene(recap),
     createHeapScene(recap),
     createMonthsScene(recap),
-    createHoursScene(recap),
+    ...(recap.temperature ? [createTemperatureScene(recap)] : []),
     createMainScene(recap, names.main),
     ...(recap.rarest ? [createRarestScene(recap, names.rarest)] : []),
     ...(recap.favorites.length > 0 ? [createFavoritesScene(recap)] : []),

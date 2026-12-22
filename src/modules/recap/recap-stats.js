@@ -74,6 +74,60 @@ function pickTop(entries, getScore) {
   return entries.reduce((best, entry) => (getScore(entry) > getScore(best) ? entry : best));
 }
 
+/** The direction from blue to orange in OKLab, where painters part cool from warm. */
+const WARM_ANGLE = (55 * Math.PI) / 180;
+/** Catches a month needs before its own colors outweigh the mean of the year. */
+const STEADY_CATCHES = 3;
+
+/** Above 0 warm, below 0 cool. Greys sit around 0. @param {RgbColor} color */
+export function getWarmth(color) {
+  const { a, b } = toLab(color);
+  return a * Math.cos(WARM_ANGLE) + b * Math.sin(WARM_ANGLE);
+}
+
+/**
+ * How warm the colors were from month to month. A month with one or two catches
+ * leans towards the mean of the year, or a single sunset would make the peak.
+ * @param {{ month: number, palettes: Palette[] }[]} months
+ * @returns {{ mean: number, curve: number[], warmest: number, coolest: number } | null}
+ *   `curve` holds a value per month. Null when all of it happened in one month.
+ */
+function getTemperature(months) {
+  const lived = months.filter(({ palettes }) => palettes.length > 0);
+  if (lived.length < 2) {
+    return null;
+  }
+  const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const read = ({ month, palettes }) => ({
+    month,
+    warmths: palettes.map(({ colors }) => average(colors.map(getWarmth))),
+  });
+  const readings = lived.map(read);
+  const mean = average(readings.flatMap(({ warmths }) => warmths));
+  const points = readings.map(({ month, warmths }) => ({
+    month,
+    warmth:
+      (average(warmths) * warmths.length + mean * STEADY_CATCHES) /
+      (warmths.length + STEADY_CATCHES),
+  }));
+  // An empty month lies on the way between its neighbours.
+  const curve = months.map(({ month }) => {
+    const before = points.filter((point) => point.month <= month).at(-1);
+    const after = points.find((point) => point.month >= month);
+    if (!before || !after || before === after) {
+      return /** @type {{ warmth: number }} */ (before ?? after).warmth;
+    }
+    const share = (month - before.month) / (after.month - before.month);
+    return before.warmth + (after.warmth - before.warmth) * share;
+  });
+  return {
+    mean,
+    curve,
+    warmest: pickTop(points, ({ warmth }) => warmth).month,
+    coolest: pickTop(points, ({ warmth }) => -warmth).month,
+  };
+}
+
 /**
  * What a year of catches says about whoever made them.
  * @param {Palette[]} palettes The whole collection.
@@ -94,11 +148,6 @@ export function buildYearRecap(palettes, year) {
     month,
     palettes: caught.filter(({ timestamp }) => new Date(timestamp).getMonth() === month),
   }));
-  const hours = Array.from({ length: 24 }, (_, hour) => ({
-    hour,
-    palettes: caught.filter(({ timestamp }) => new Date(timestamp).getHours() === hour),
-  }));
-
   return {
     year,
     palettes: caught,
@@ -107,8 +156,7 @@ export function buildYearRecap(palettes, year) {
     rarest: rarest ? { color: rarest.color, palette: rarest.palette } : null,
     months,
     topMonth: pickTop(months, (entry) => entry.palettes.length),
-    hours,
-    topHour: pickTop(hours, (entry) => entry.palettes.length),
+    temperature: getTemperature(months),
     favorites: caught.filter(({ favoritedAt }) => Boolean(favoritedAt)),
     sheetColors: pickSheetColors(ranked, main),
   };

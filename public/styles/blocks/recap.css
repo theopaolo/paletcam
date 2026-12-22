@@ -295,7 +295,7 @@
   font-weight: 600;
 }
 
-[data-playing="motion"] :is(.recap-month, .recap-hour, .recap-notch) {
+[data-playing="motion"] :is(.recap-month, .recap-mark) {
   animation: recap-appear 0.3s var(--easing-standard) 0.45s backwards;
 }
 
@@ -305,25 +305,15 @@
   }
 }
 
-/* ── hours ── */
+/* ── temperature: a name over the crest, one under the trough ── */
 
-.recap-hour,
-.recap-notch {
+.recap-mark {
   position: absolute;
   translate: -50% -50%;
-}
-
-.recap-hour {
   font-size: var(--font-size-sm);
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
   line-height: 1;
-}
-
-.recap-notch {
-  width: 0.875rem;
-  height: 0.625rem;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  background: var(--ink);
+  white-space: nowrap;
 }
 
 /* ── prints ── */
