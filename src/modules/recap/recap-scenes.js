@@ -215,7 +215,7 @@ function createHeapScene(recap) {
     textAt: 240,
     direct(chips, stage) {
       room = stage;
-      return { formation: formHeap(chips, stage), sheet: dye.sheet };
+      return { formation: formHeap(chips, stage), sheet: dye.sheet, isResting: () => true };
     },
     onEnter() {
       countUp(scene.titleText, length);
@@ -323,6 +323,7 @@ function createHoursScene(recap) {
       return {
         formation: formHours(chips, dial, top),
         sheet: dye.sheet,
+        isResting: () => true,
         // The quiet hours keep a tick, or it would not read as a clock.
         drawUnder(context, shown) {
           context.globalAlpha = 0.35 * Math.max(0, shown * 2 - 1);
@@ -383,6 +384,7 @@ function createRarestScene(recap, name) {
       return {
         formation: formLoner(chips, stage, color),
         sheet: dye.sheet,
+        isResting: () => true,
         flood: { x: width / 2, y: art.y + art.h / 2, from: 0.42, to: 0.86, isSquare: true },
       };
     },
@@ -490,6 +492,25 @@ const SAVE_ICON =
 const PRINT_SECONDS = 1.1;
 /** A photo rising out of its palette, in seconds. */
 const RISE_SECONDS = 0.34;
+
+/** Space around the paper for its shadow. */
+const PAPER_ROOM = 60;
+
+/** A blank sheet and its shadow, drawn once: a blur is slow to redo at every frame. */
+function drawPaper(width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(width) + PAPER_ROOM * 2;
+  canvas.height = Math.ceil(height) + PAPER_ROOM * 2;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.shadowColor = "rgb(0 0 0 / 26%)";
+    context.shadowBlur = 40;
+    context.shadowOffsetY = 14;
+    context.fillStyle = "#fff";
+    context.fillRect(PAPER_ROOM, PAPER_ROOM, Math.ceil(width), Math.ceil(height));
+  }
+  return canvas;
+}
 
 /**
  * The poster prints itself: the chips land as its palettes and beat like an
@@ -659,6 +680,7 @@ export function createPosterScene({ period, palettes, color }) {
           }),
         ),
       }));
+      const sheet = drawPaper(paper.w, paper.h);
       const formation = formPoster(chips, tiles, (tile) => risenAt[tile] !== undefined);
       return {
         formation: {
@@ -667,19 +689,23 @@ export function createPosterScene({ period, palettes, color }) {
           pose: (index, time) => ({ ...formation.pose(index, time), o: isDone ? 0 : 1 }),
         },
         sheet: dye.sheet,
+        isResting: () => isDone,
         drawUnder(context, shown) {
           if (isDone && shown >= 1) {
             return;
           }
           const up = 1 - (1 - Math.min(1, Math.max(0, shown * 2.2 - 0.3))) ** 4;
-          context.save();
-          context.translate(0, (1 - up) * stage.height * 0.9);
-          context.shadowColor = "rgb(0 0 0 / 26%)";
-          context.shadowBlur = 40;
-          context.shadowOffsetY = 14;
+          const y = paper.y + (1 - up) * stage.height * 0.9;
+          context.drawImage(
+            sheet,
+            paper.x - PAPER_ROOM,
+            y - PAPER_ROOM,
+            paper.w + PAPER_ROOM * 2,
+            paper.h + PAPER_ROOM * 2,
+          );
+          // Its edges, sharp at any resolution.
           context.fillStyle = "#fff";
-          context.fillRect(paper.x, paper.y, paper.w, paper.h);
-          context.restore();
+          context.fillRect(paper.x, y, paper.w, paper.h);
         },
         drawOver(context, shown, time) {
           if (isDone || shown < 1) {

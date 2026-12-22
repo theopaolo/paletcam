@@ -11,6 +11,7 @@
  *   Where the sheet's color comes from and when, as shares of the move. By
  *   default it spreads from the finger at once. `charge` is when a drop of it
  *   begins to swell, before it bursts.
+ * @property {() => boolean} [isResting] Nothing in it moves by itself any more.
  * @property {(context: CanvasRenderingContext2D, shown: number, time: number) => void} [drawUnder]
  * @property {(context: CanvasRenderingContext2D, shown: number, time: number) => void} [drawOver]
  */
@@ -18,6 +19,11 @@
 /** A phone has more pixels than a flat chip needs. */
 const MAX_PIXEL_RATIO = 2.5;
 const GRAVITY = 2600;
+/** Time goes on at its own pace on a slow phone: it skips frames, it does not play in slow motion. */
+const LONGEST_STEP = 0.25;
+/** Frames longer than this, this many times in a row, and the stage gets coarser. */
+const SLOW_FRAME = 0.026;
+const SLOW_FRAMES = 12;
 /** A new sheet covers the old one well before the chips have landed. */
 export const QUICK_FLOOD = Object.freeze({ from: 0, to: 0.38 });
 
@@ -74,15 +80,30 @@ export function createRecapStage(canvas, chips, { isStill }) {
   let lastTime = 0;
   let frame = 0;
   let previousNow = 0;
+  let finest = MAX_PIXEL_RATIO;
+  let slowFrames = 0;
+  /** A scene that does not move is drawn once more, then left alone. */
+  let isSettled = false;
   /** @type {(() => void)[]} */
   const waiting = [];
 
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    ratio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+    ratio = Math.min(finest, window.devicePixelRatio || 1);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
+    isSettled = false;
+  }
+
+  /** Draws fewer pixels when the phone cannot keep up. @param {number} step */
+  function watchPace(step) {
+    slowFrames = step > SLOW_FRAME ? slowFrames + 1 : 0;
+    if (slowFrames >= SLOW_FRAMES && ratio > 1) {
+      finest = Math.max(1, ratio * 0.65);
+      slowFrames = 0;
+      resize();
+    }
   }
 
   /** @param {number} index @param {number} at 0 to 1 @param {Pose} out */
@@ -252,8 +273,13 @@ export function createRecapStage(canvas, chips, { isStill }) {
   }
 
   function tick(now) {
-    const step = Math.min(0.04, (now - previousNow) / 1000);
+    const step = Math.min(LONGEST_STEP, (now - previousNow) / 1000);
     previousNow = now;
+    const isMoving =
+      share < 1 || isHeld || isPoked || floods.length > 0 || !(act?.isResting?.() ?? false);
+    if (isMoving) {
+      watchPace(step);
+    }
     if (act) {
       if (!isHeld && (share < 1 || direction < 0)) {
         share += ((step * 1000) / (act.formation.duration ?? 900)) * speed * direction;
@@ -275,10 +301,13 @@ export function createRecapStage(canvas, chips, { isStill }) {
         ground = /** @type {any} */ (floods.shift()).color;
       }
       if (isPoked) {
-        fall(step);
+        fall(Math.min(0.04, step));
       }
     }
-    draw();
+    if (isMoving || !isSettled) {
+      draw();
+      isSettled = !isMoving;
+    }
     if (share >= 1 && !isHeld) {
       for (const resolve of waiting.splice(0)) {
         resolve();

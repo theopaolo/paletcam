@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { installDeniedCamera, seedPalette } from "./support/browser-fixtures.js";
 
+/** The poster is drawn and printed for real, which takes a while without a GPU. */
+const PRINT_TIMEOUT_MS = 20_000;
 const ONE_PIXEL_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
@@ -43,7 +45,9 @@ test("a month of the calendar opens its poster and closes back on the calendar",
 }) => {
   await page.locator(".calendar-month-open").first().click();
   await expect(page.locator(".recap-scene")).toHaveCount(1);
-  await expect(page.locator('.recap-scene--poster[data-state="ready"]')).toBeVisible();
+  await expect(page.locator('.recap-scene--poster[data-state="ready"]')).toBeVisible({
+    timeout: PRINT_TIMEOUT_MS,
+  });
   const size = await page
     .locator(".recap-paper img")
     .evaluate((/** @type {HTMLImageElement} */ image) => [image.naturalWidth, image.naturalHeight]);
@@ -64,9 +68,9 @@ test("the year in color tells its figures and ends on its poster", async ({ page
   for (let step = 2; step < count; step += 1) {
     await page.keyboard.press("ArrowRight");
   }
-  await expect(
-    page.locator('.recap-scene--poster[data-playing][data-state="ready"]'),
-  ).toBeVisible();
+  await expect(page.locator('.recap-scene--poster[data-playing][data-state="ready"]')).toBeVisible({
+    timeout: PRINT_TIMEOUT_MS,
+  });
 
   await page.keyboard.press("Escape");
   await expect(page.locator(".recap")).toHaveCount(0);
