@@ -64,6 +64,14 @@ export function getDayCover(palettes) {
   return palettes.find(isPaletteFavorite) ?? palettes[0];
 }
 
+/** @param {Date} date */
+function createDayNumber(date) {
+  const number = document.createElement("span");
+  number.className = "calendar-day-number";
+  number.textContent = String(date.getDate());
+  return number;
+}
+
 /**
  * A day as a small pile of prints: a polaroid of the catch that speaks for it,
  * the date in its border, and a sheet of color behind it for each other catch.
@@ -105,10 +113,7 @@ function createDayCell(dayGroup, date, { onOpenDay, scrollRoot }) {
   stripes.className = "calendar-day-colors";
   stripes.style.setProperty("--print-stops", toStripeStops(cover.colors));
   stripes.style.setProperty("--day-stops", toStripeStops(pickDayColors(dayGroup.palettes)));
-  const number = document.createElement("span");
-  number.className = "calendar-day-number";
-  number.textContent = String(date.getDate());
-  print.append(photo, stripes, number);
+  print.append(photo, stripes, createDayNumber(date));
 
   cell.append(...sheets, print);
   return cell;
@@ -155,15 +160,20 @@ export function createCalendarMonth(monthGroup, options) {
     days.appendChild(weekday);
   }
 
+  const today = new Date().toDateString();
   for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = new Date(year, month - 1, day);
     const dayGroup = dayGroups.get(day);
     let cell;
     if (dayGroup) {
-      cell = createDayCell(dayGroup, new Date(year, month - 1, day), options);
+      cell = createDayCell(dayGroup, date, options);
     } else {
       cell = document.createElement("span");
       cell.className = "calendar-day";
-      cell.textContent = String(day);
+      cell.appendChild(createDayNumber(date));
+    }
+    if (date.toDateString() === today) {
+      cell.setAttribute("aria-current", "date");
     }
     if (day === 1) {
       cell.style.gridColumnStart = String(leadingDays + 1);
