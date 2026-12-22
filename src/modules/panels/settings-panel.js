@@ -216,6 +216,15 @@ class SettingsPanel extends LitElement {
             </div>
 
             <p id="communityAccountState" class="settings-login-status"></p>
+
+            <button
+              class="settings-delete-link"
+              id="communityDeleteAccountButton"
+              type="button"
+              hidden
+            >
+              ${t("login.deleteAccount")}
+            </button>
           </div>
 
           <!-- Language Tab Panel -->
@@ -261,117 +270,121 @@ class SettingsPanel extends LitElement {
             data-settings-tabpanel="data"
             hidden
           >
-            <div class="settings-storage-summary">
-              <p class="settings-storage-status" id="settingsStorageStatus" hidden></p>
-              <p class="settings-storage-hint" id="settingsStorageHint" hidden>
-                ${t("settings.data.storageBestEffortHint")}
-              </p>
-              <p class="settings-storage-hint" id="settingsLastBackupStatus"></p>
-            </div>
-
-            <div class="settings-backup" id="settingsBackupSection">
-              <p class="settings-storage-status" id="settingsBackupStatus"></p>
-              <p class="settings-storage-hint" id="settingsBackupProgress" hidden></p>
+            <section class="settings-data-section" id="settingsBackupSection">
+              <div class="settings-data-heading">
+                <h2>${t("settings.backup.title")}</h2>
+                <p class="settings-storage-status" id="settingsBackupStatus" role="status"></p>
+              </div>
+              <p id="settingsBackupProgress" hidden></p>
 
               <div class="settings-backup-new-code" id="settingsBackupNewCode" hidden>
-                <p class="settings-storage-hint">${t("settings.backup.newCodeHint")}</p>
+                <p>${t("settings.backup.newCodeHint")}</p>
                 <p class="settings-backup-code" id="settingsBackupNewCodeValue"></p>
               </div>
 
-              <div class="settings-data-actions" id="settingsBackupCreateRow">
+              <div class="panel-form-field" id="settingsBackupCreateRow">
+                <p>${t("settings.backup.createHint")}</p>
                 <button
-                  class="settings-action-button"
+                  class="settings-action-button settings-backup-primary"
                   id="settingsBackupCreateButton"
                   type="button"
                 ></button>
               </div>
 
-              <div class="panel-form-field" id="settingsBackupConnectField">
-                <input
-                  class="panel-form-text-input"
-                  id="settingsBackupCodeInput"
-                  type="text"
-                  autocomplete="off"
-                  autocapitalize="none"
-                  spellcheck="false"
-                  placeholder=${t("settings.backup.codePlaceholder")}
-                />
+              <details id="settingsBackupConnectField">
+                <summary>${t("settings.backup.useCode")}</summary>
+                <form class="panel-form-field" id="settingsBackupConnectForm">
+                  <p id="settingsBackupCodeHint">${t("settings.backup.codeHint")}</p>
+                  <label for="settingsBackupCodeInput">${t("settings.backup.codeLabel")}</label>
+                  <div class="settings-backup-entry">
+                    <input
+                      class="panel-form-text-input"
+                      id="settingsBackupCodeInput"
+                      type="text"
+                      aria-describedby="settingsBackupCodeHint"
+                      autocomplete="off"
+                      autocapitalize="none"
+                      spellcheck="false"
+                      placeholder=${t("settings.backup.codePlaceholder")}
+                    />
+                    <button
+                      class="settings-action-button"
+                      id="settingsBackupConnectButton"
+                      type="submit"
+                    ></button>
+                  </div>
+                </form>
+              </details>
+
+              <div class="panel-form-field" id="settingsBackupActions" hidden>
+                <div class="settings-data-actions">
+                  <button class="settings-action-button" id="settingsBackupNowButton" type="button">
+                    ${t("settings.backup.backupNow")}
+                  </button>
+                  <button class="settings-action-button" id="settingsBackupCopyCodeButton" type="button">
+                    ${t("settings.backup.copyCode")}
+                  </button>
+                </div>
+                <details>
+                  <summary>${t("settings.backup.manage")}</summary>
+                  <div class="panel-form-field">
+                    <button class="settings-action-button" id="settingsBackupDisconnectButton" type="button">
+                      ${t("settings.backup.disconnect")}
+                    </button>
+                    <button
+                      class="settings-action-button panel-form-danger-button"
+                      id="settingsBackupDeleteAccountButton"
+                      type="button"
+                    >
+                      ${t("settings.backup.deleteAccount")}
+                    </button>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            <section class="settings-data-section">
+              <h2>${t("settings.data.fileTitle")}</h2>
+              <p>${t("settings.data.body")}</p>
+              <div class="settings-data-actions">
                 <button
-                  class="settings-action-button"
-                  id="settingsBackupConnectButton"
+                  class="settings-action-button settings-export"
+                  id="settingsExportButton"
                   type="button"
                 ></button>
+                <label
+                  class="panel-form-file-label settings-action-button settings-import"
+                  id="settingsImportLabel"
+                >
+                  <input
+                    class="panel-form-file-input"
+                    id="settingsImportInput"
+                    type="file"
+                    accept=".json"
+                  />
+                  <span class="panel-form-file-label-text"></span>
+                </label>
               </div>
+              <p class="settings-data-note" id="settingsLastBackupStatus"></p>
+              <p class="settings-data-status" id="settingsDataStatus" role="status" hidden></p>
+            </section>
 
-              <div class="settings-data-actions" id="settingsBackupActions" hidden>
-                <button
-                  class="settings-action-button"
-                  id="settingsBackupNowButton"
-                  type="button"
-                >
-                  ${t("settings.backup.backupNow")}
-                </button>
-                <button
-                  class="settings-action-button"
-                  id="settingsBackupCopyCodeButton"
-                  type="button"
-                >
-                  ${t("settings.backup.copyCode")}
-                </button>
-                <button
-                  class="settings-action-button"
-                  id="settingsBackupDisconnectButton"
-                  type="button"
-                >
-                  ${t("settings.backup.disconnect")}
-                </button>
-                <button
-                  class="settings-action-button panel-form-danger-button"
-                  id="settingsBackupDeleteAccountButton"
-                  type="button"
-                >
-                  ${t("settings.backup.deleteAccount")}
-                </button>
+            <section class="settings-data-section">
+              <h2>${t("settings.data.deviceTitle")}</h2>
+              <div class="settings-storage-summary">
+                <p class="settings-storage-status" id="settingsStorageStatus" hidden></p>
+                <p id="settingsStorageHint" hidden>${t("settings.data.storageBestEffortHint")}</p>
               </div>
-            </div>
-
-            <div class="settings-data-actions">
-              <button
-                class="settings-action-button"
-                id="settingsExportButton"
-                type="button"
-              ></button>
-
-              <label
-                class="panel-form-file-label settings-action-button"
-                id="settingsImportLabel"
-              >
-                <input
-                  class="panel-form-file-input"
-                  id="settingsImportInput"
-                  type="file"
-                  accept=".json"
-                />
-                <span class="panel-form-file-label-text"></span>
-              </label>
-            </div>
-
-            <p
-              class="settings-login-status settings-data-status"
-              id="settingsDataStatus"
-              aria-live="polite"
-              hidden
-            ></p>
-
-            <div class="panel-form-danger-zone">
               <button
                 class="settings-action-button panel-form-danger-button"
                 id="settingsFlushDataButton"
                 type="button"
+                aria-describedby="settingsFlushHint"
               >
                 ${t("settings.data.flush")}
               </button>
-            </div>
+              <p class="settings-data-note" id="settingsFlushHint">${t("settings.data.flushHint")}</p>
+            </section>
 
             ${
               shouldShowPanelFormVersion()
@@ -386,15 +399,6 @@ class SettingsPanel extends LitElement {
                 `
                 : ""
             }
-
-            <button
-              class="settings-delete-link"
-              id="communityDeleteAccountButton"
-              type="button"
-              hidden
-            >
-              ${t("login.deleteAccount")}
-            </button>
           </div>
 
         </div>

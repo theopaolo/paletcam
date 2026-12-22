@@ -45,6 +45,7 @@ export function initBackupUi(root) {
     root.querySelector("#settingsBackupProgress")
   );
   const connectField = root.querySelector("#settingsBackupConnectField");
+  const connectForm = root.querySelector("#settingsBackupConnectForm");
   const codeInput = /** @type {HTMLInputElement | null} */ (
     root.querySelector("#settingsBackupCodeInput")
   );
@@ -147,8 +148,9 @@ export function initBackupUi(root) {
     }
   }
 
-  async function handleConnect() {
-    if (isConnecting) {
+  async function handleConnect(event) {
+    event.preventDefault();
+    if (isConnecting || isCreating) {
       return;
     }
 
@@ -196,6 +198,7 @@ export function initBackupUi(root) {
       } catch (error) {
         if (codeInput) {
           codeInput.value = createdRecoveryCode;
+          connectField?.setAttribute("open", "");
         }
         throw error;
       }
@@ -264,7 +267,7 @@ export function initBackupUi(root) {
   }
 
   createButton?.addEventListener("click", handleCreate);
-  connectButton?.addEventListener("click", handleConnect);
+  connectForm?.addEventListener("submit", handleConnect);
   backupNowButton?.addEventListener("click", handleBackupNow);
   copyCodeButton?.addEventListener("click", handleCopyCode);
   disconnectButton?.addEventListener("click", handleDisconnect);
@@ -275,7 +278,7 @@ export function initBackupUi(root) {
 
   return () => {
     createButton?.removeEventListener("click", handleCreate);
-    connectButton?.removeEventListener("click", handleConnect);
+    connectForm?.removeEventListener("submit", handleConnect);
     backupNowButton?.removeEventListener("click", handleBackupNow);
     copyCodeButton?.removeEventListener("click", handleCopyCode);
     disconnectButton?.removeEventListener("click", handleDisconnect);

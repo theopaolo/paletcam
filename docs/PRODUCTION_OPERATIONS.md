@@ -116,8 +116,8 @@ backed up.
 
 Restore from the online backup:
 
-1. In Settings > Data, paste the recovery code (`cc-…`, older codes start with
-   `paletcam-`) and connect.
+1. In Settings > Data, open “I have a recovery code”, paste the code (`cc-…`,
+   older codes start with `paletcam-`) and select Connect.
 2. The first sync pass downloads every palette the phone lacks. Palettes
    already on the phone stay. Server entries that copy one capture (same
    capture time and colors) land once, under the lowest uid
@@ -130,7 +130,7 @@ Restore from the online backup:
 
 Restore from an export file:
 
-1. Keep the original file. Import it from Settings > Data > Import palettes.
+1. Keep the original file. Import it from Settings > Data > Import.
 2. Import adds palettes to the collection. Importing the same file twice
    creates duplicates.
 3. Import stages rows in `paletteImportStaging` and commits them in one
@@ -141,7 +141,7 @@ Restore from an export file:
    `src/palette-storage/json-transfer.js`: 768 MiB per file, 2,000 palettes,
    16 MiB per photo, 512 MiB of photos in total, 12 megapixels per photo.
 
-Flush all local data (Settings > Data, `src/modules/local-data-reset.js`)
+Clear local data (Settings > Data, `src/modules/local-data-reset.js`)
 clears palettes, photos, previews, storage metadata, import staging and the
 community-delete outbox. It also removes every `paletcam:` key from
 localStorage and sessionStorage, which includes the backup credentials, so
@@ -214,14 +214,15 @@ addresses and origins, so back them up only within that period.
 - The volume at `/app/data` holds the only off-device copy of every backed-up
   palette. Include it in the VPS backup routine.
 - Keep `PAIRING_ENABLED=true` while users create backups from the app
-  (Settings > Data > Create online backup). `POST /v1/pair` mints one account
+  (Settings > Data > Create a backup). `POST /v1/pair` mints one account
   per call and allows `PAIR_RATE_LIMIT_MAX` (5) calls per IP per hour, and
   `PAIR_GLOBAL_RATE_LIMIT_MAX` (30) across all clients. IPv6 clients are counted
   per /64. Set it to
   `false` to stop new accounts. A user connects another phone with their
   existing recovery code.
 - `ALLOWED_ORIGINS` must list every PWA origin that uses the backup.
-- A user deletes their account from Settings > Data with `DELETE /v1/account`.
+- A user deletes their online backup from Settings > Data > Manage backup
+  with `DELETE /v1/account`.
   The server renames the account directory to `<accountId>.deleted` and then
   removes it. When the removal fails, the sweep at startup and every 24 hours
   retries it. Copies in the VPS backup routine stay until that routine expires

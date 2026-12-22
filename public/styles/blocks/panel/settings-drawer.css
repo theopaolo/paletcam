@@ -14,7 +14,8 @@ settings-panel {
   display: grid;
   box-sizing: border-box;
   gap: var(--space-control-padding);
-  overflow-y: auto;
+  max-height: calc(100% - var(--space-16));
+  grid-template-rows: auto minmax(0, 1fr);
   padding: var(--space-control-gap) calc(var(--space-control-gap) + env(safe-area-inset-right, 0px))
     calc(var(--space-control-gap) + env(safe-area-inset-bottom, 0px))
     calc(var(--space-control-gap) + env(safe-area-inset-left, 0px));
@@ -61,13 +62,12 @@ settings-panel.is-open .settings-drawer {
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--color-text-muted);
-  padding-bottom: var(--space-control-gap);
+  padding-block: var(--space-4) var(--space-control-gap);
+  flex: 1;
   font: inherit;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   font-weight: 600;
-  letter-spacing: 0.04em;
   line-height: 1;
-  text-transform: uppercase;
   min-width: 0;
   cursor: pointer;
   transition:
@@ -96,6 +96,8 @@ settings-panel.is-open .settings-drawer {
 
 .settings-drawer-panels {
   display: grid;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .settings-drawer-panel {
@@ -188,83 +190,6 @@ settings-panel.is-open .settings-drawer {
   gap: var(--space-8);
 }
 
-.settings-storage-summary {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.settings-storage-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  line-height: 1.3;
-}
-
-.settings-storage-status::before {
-  content: "";
-  width: var(--space-8);
-  height: var(--space-8);
-  border-radius: 50%;
-  background: var(--color-text-warning);
-  opacity: 0.7;
-  flex-shrink: 0;
-}
-
-.settings-storage-status.is-protected::before {
-  background: var(--color-success);
-  opacity: 0.75;
-}
-
-.settings-storage-hint {
-  margin: 0;
-  padding-left: var(--space-16);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  line-height: 1.3;
-}
-
-.settings-backup {
-  display: grid;
-  gap: var(--space-8);
-}
-
-.settings-backup [hidden] {
-  display: none;
-}
-
-.settings-backup-new-code {
-  display: grid;
-  gap: var(--space-4);
-}
-
-/* The code is 68 characters without a space, so it must wrap on a phone. */
-.settings-backup-code {
-  margin: 0;
-  padding-left: var(--space-16);
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-primary);
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-
-.settings-data-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-}
-
-.settings-data-status {
-  min-height: 1.3em;
-}
-
-.settings-data-status.is-error {
-  color: var(--color-danger-soft);
-}
-
 .settings-action-button.is-busy {
   animation: settings-action-busy-pulse 1.1s ease-in-out infinite;
 }
@@ -293,13 +218,11 @@ settings-panel.is-open .settings-drawer {
   font: inherit;
   font-size: var(--font-size-sm);
   font-weight: 600;
-  letter-spacing: 0.04em;
   line-height: 1.15;
   max-width: 100%;
   min-width: 0;
   text-align: center;
   text-decoration: none;
-  text-transform: uppercase;
   cursor: pointer;
   justify-self: start;
   transition:
@@ -357,13 +280,11 @@ settings-panel.is-open .settings-drawer {
     gap: unset;
   }
 
-  .settings-data-actions,
   .settings-login-actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .settings-data-actions > *,
   .settings-login-actions > * {
     width: 100%;
   }

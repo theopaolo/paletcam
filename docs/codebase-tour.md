@@ -424,7 +424,7 @@ not merge anything. Each device syncs through it with conditional writes.
   `backup:pull-delete-guard`.
 - `src/backup-credentials.js` keeps the recovery code in localStorage,
   `src/backup-api.js` is the HTTP layer, and `src/backup-ui.js` draws the
-  backup section of the settings Data tab. Its Create online backup button
+  backup section of the settings Data tab. Its “Create a backup” button
   calls `POST /v1/pair` and shows the new recovery code.
 
 The same tab shows whether the browser granted persistent storage
