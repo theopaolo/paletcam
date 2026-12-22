@@ -39,13 +39,22 @@ import {
 import { createCollectionViewerCoordinator } from "./modules/collection/collection-viewer-coordinator.js";
 import { createDeletionSettlementCoordinator } from "./modules/collection/deletion-settlement-coordinator.js";
 import { createGalleryPresenter } from "./modules/collection/gallery-presenter.js";
-import { groupPalettesByDay } from "./modules/collection/grouping.js";
+import { getDayCover } from "./modules/collection/calendar.js";
+import { getPaletteDayKey } from "./modules/collection/grouping.js";
+import { formatNoteDate, getNotePaperStyle } from "./modules/collection/note-paper.js";
+import {
+  canFlyPrints,
+  createLoosePrint,
+  findPrintSpot,
+  vacate,
+} from "./modules/collection/print-flight.js";
 import { createModerationSyncController } from "./modules/collection/moderation-sync-controller.js";
 import { createPaletteOutputCommands } from "./modules/collection/palette-output-commands.js";
 import {
   disposePaletteCard,
   getTappedCardColor,
   setPaletteCardFavoriteState,
+  setPaletteCardNote,
 } from "./modules/collection/palette-card.js";
 import { createPaletteDeletionUseCase } from "./modules/collection/palette-deletion.js";
 import {
@@ -61,11 +70,12 @@ import {
 } from "./modules/collection/palette-preview-assets.js";
 import { buildCollectionPanelTitle } from "./modules/collection/panel-state.js";
 import { createCollectionSelectionState } from "./modules/collection/selection-mode.js";
-import { createSameColorMatcher } from "./modules/collection/spectrum.js";
+import { createSameColorMatcher, getPaletteKeyColor } from "./modules/collection/spectrum.js";
 import { toRgbCss } from "./modules/color-format.js";
 import { createErrorToastOptions, reportAppError } from "./modules/error-reporting.js";
 import {
   closeSharedPanel,
+  isSharedPanelOpen,
   openSharedPanel,
   subscribeSharedPanelClosing,
 } from "./modules/panels/panel-manager.js";
@@ -104,6 +114,8 @@ const {
 const collectionSelectionPublishLabel =
   collectionSelectionPublish?.querySelector(".palette-action-label") ?? null;
 const DELETE_UNDO_DURATION_MS = 5000;
+/** How long a restored print waits for the reloading gallery to make room for it. */
+const RETURN_SPOT_TIMEOUT_MS = 800;
 const pendingDeletionIds = new Set();
 // Ids deleted for good in this session. The direct viewer works on a snapshot
 // of the collection, and a committed delete leaves `pendingDeletionIds`.
@@ -267,11 +279,13 @@ function cancelOwnedUndoWork() {
  *     cancel(): Promise<unknown>,
  *   },
  *   actionLabel?: string,
+ *   print?: UndoToastPrint | null,
  * }} options
  */
-function showDeletionUndoToast(message, { operation, actionLabel }) {
+function showDeletionUndoToast(message, { operation, actionLabel, print }) {
   let toastId = "";
   toastId = showUndoToast(message, {
+    print,
     duration: DELETE_UNDO_DURATION_MS,
     actionLabel,
     onUndo: () => {
@@ -296,6 +310,73 @@ function showDeletionUndoToast(message, { operation, actionLabel }) {
   return trackOwnedUndo(toastId, () => {
     void operation.cancel();
   });
+}
+
+/**
+ * What the undo slip shows of the catches it can bring back: the first as a
+ * print, the others as sheets of their color, like a day of the calendar.
+ * @param {Palette[]} palettes @param {string} [photoSource]
+ * @returns {UndoToastPrint | null}
+ */
+function describeDeletedPrint(palettes, photoSource = "") {
+  const [palette, ...others] = palettes;
+  const source =
+    photoSource ||
+    /** @type {HTMLImageElement | null} */ (
+      galleryPresenter.findCard(palette.id)?.querySelector(".palette-card-image[src]")
+    )?.src;
+  if (!source) {
+    return null;
+  }
+  return {
+    source,
+    caption: formatNoteDate(palette.timestamp, {
+      day: "numeric",
+      month: "long",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+    style: getNotePaperStyle(palette),
+    sheets: others.slice(0, 3).map((other) => toRgbCss(getPaletteKeyColor(other).color)),
+  };
+}
+
+/** The print on an undo slip, once the slip is drawn. @param {string} toastId */
+async function findSlipPrint(toastId) {
+  await /** @type {any} */ (document.querySelector("toast-host"))?.updateComplete;
+  return /** @type {HTMLElement | null} */ (
+    document.querySelector(`[data-toast-id="${toastId}"] .toast-print`)
+  );
+}
+
+/**
+ * Carries a restored print from the undo slip back to its place in the gallery.
+ * @param {HTMLElement | null} slipPrint @param {Palette} palette
+ */
+async function returnPrintToGallery(slipPrint, palette) {
+  const from = canFlyPrints() ? findPrintSpot(slipPrint) : null;
+  if (!from?.image) {
+    return;
+  }
+  const deadline = performance.now() + RETURN_SPOT_TIMEOUT_MS;
+  let to = null;
+  while (!to && performance.now() < deadline) {
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    to = findPrintSpot(galleryPresenter.findPrint(palette));
+  }
+  if (!to) {
+    return;
+  }
+  const picture = /** @type {HTMLImageElement} */ (from.image.cloneNode());
+  picture.className = "palette-card-image";
+  const print = createLoosePrint(
+    [picture],
+    new DOMRect(to.x - to.width / 2, to.y - to.height / 2, to.width, to.height),
+  );
+  const putBack = vacate(to);
+  await print.liftFrom(from);
+  putBack();
+  print.remove();
 }
 
 function releaseCollectionResources() {
@@ -536,10 +617,18 @@ async function handleSharePalette(palette) {
   });
 }
 
-async function handleDeletePalette(palette) {
+/**
+ * @param {Palette} palette
+ * @param {string} [photoSource] The print as the viewer shows it.
+ * @returns {Promise<HTMLElement | null>} the undo slip's print
+ */
+async function handleDeletePalette(palette, photoSource = "") {
   if (pendingDeletionIds.has(palette.id)) {
-    return;
+    return null;
   }
+
+  const print = describeDeletedPrint([palette], photoSource);
+  let slipPrint = null;
 
   const card = galleryPresenter.findCard(palette.id);
   const snapshot =
@@ -583,7 +672,11 @@ async function handleDeletePalette(palette) {
       refreshPaletteViewerOverlay({
         preferredPaletteId: palette.id,
         fallbackIndex: removedIndex < 0 ? 0 : removedIndex,
+        arriveFrom: slipPrint,
       });
+      if (!isSharedPanelOpen("catch-details") && collectionPanel?.classList.contains("visible")) {
+        void returnPrintToGallery(slipPrint, palette);
+      }
     },
     commit: async () => {
       const result = await commitPaletteDeletion(palette, {
@@ -610,9 +703,12 @@ async function handleDeletePalette(palette) {
     },
   });
 
-  showDeletionUndoToast(t("collection.deleteUndo"), {
+  const toastId = showDeletionUndoToast(t("collection.deleteUndo"), {
     operation: deletionOperation,
+    print,
   });
+  slipPrint = toastId ? await findSlipPrint(toastId) : null;
+  return slipPrint;
 }
 
 async function commitPaletteDeletion(palette, { fallbackIndex = -1, silent = false } = {}) {
@@ -744,6 +840,7 @@ async function handleSaveNote(palette, text) {
         record.note = note;
       }
     }
+    setPaletteCardNote(galleryPresenter.findCard(palette.id), note);
     requestBackupFlush();
     return true;
   } catch (error) {
@@ -790,6 +887,10 @@ async function openCollectionPaletteViewer(
         canExport: canExportPalette,
         canPublish: canPublishPalette,
         canDelete: () => true,
+        origin: /** @type {HTMLElement | null | undefined} */ (
+          returnFocusTarget?.closest(".palette-card, .calendar-day")
+        ),
+        getOrigin: galleryPresenter.findPrint,
         returnFocusTarget,
         onShare: handleSharePalette,
         onExport: handleExportPalette,
@@ -820,10 +921,10 @@ async function openCollectionPaletteViewer(
  */
 function openCollectionDay(dayKey, cell) {
   const getDayPalettes = () =>
-    groupPalettesByDay(getDisplayPalettes()).find((day) => day.key === dayKey)?.palettes ?? [];
-  const [palette] = getDayPalettes();
-  if (palette) {
-    void openCollectionPaletteViewer(palette.id, cell, getDayPalettes);
+    getDisplayPalettes().filter((palette) => getPaletteDayKey(palette) === dayKey);
+  const cover = getDayCover(getDayPalettes());
+  if (cover) {
+    void openCollectionPaletteViewer(cover.id, cell, getDayPalettes);
   }
 }
 
@@ -1121,6 +1222,8 @@ export async function openDirectPaletteViewer(paletteId) {
       canExport: canExportPalette,
       canPublish: canPublishPalette,
       canDelete: () => true,
+      origin: document.getElementById("photo"),
+      getOrigin: (entry) => (entry.id === palette.id ? document.getElementById("photo") : null),
       onShare: handleSharePalette,
       onExport: handleExportPalette,
       onExportVerso: handleExportPaletteVerso,
@@ -1252,6 +1355,7 @@ async function handleSelectionDelete() {
     return;
   }
 
+  const print = describeDeletedPrint(toDelete);
   const stagedDeletions = [];
 
   for (const palette of toDelete) {
@@ -1354,6 +1458,7 @@ async function handleSelectionDelete() {
   showDeletionUndoToast(t("collection.bulk.deletePending", { count: stagedDeletions.length }), {
     operation: deletionOperation,
     actionLabel: t("collection.select.cancel"),
+    print,
   });
 }
 

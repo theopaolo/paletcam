@@ -11,9 +11,13 @@ import { isPaletteFavorite } from "./collection-filter.js";
 import { FAVORITE_ICON_MARKUP } from "./favorite-icon.js";
 import { openNoteEditor } from "./note-editor.js";
 import { getPalettePreviewDebugInfo } from "./palette-preview-assets.js";
+import { createPrintDressing, fitPrintDressing, setPrintNote } from "./print-dressing.js";
+import { canFlyPrints, createLoosePrint, findPrintSpot, fitPrint, vacate } from "./print-flight.js";
 import { runSessionBoundAction } from "./session-bound-action.js";
 
 const VIEWER_WINDOW_RADIUS = 2;
+/** How long a print waits in the air for the viewer's own picture to load. */
+const ARRIVAL_LOAD_TIMEOUT_MS = 2000;
 
 const viewerTrack = document.getElementById("catchDetailsTrack");
 const shareButton = /** @type {HTMLButtonElement | null} */ (
@@ -55,6 +59,9 @@ let unsubscribeViewerPanelClosing = () => {};
 let unsubscribeViewerPanelClosed = () => {};
 let isViewerDestroyed = false;
 let versoToolsPromise = null;
+/** Ends the arrival in progress, if any. */
+let finishArrival = () => {};
+let isLeavingForCamera = false;
 
 function loadVersoTools() {
   if (!versoToolsPromise) {
@@ -286,6 +293,7 @@ function syncFavoriteButton() {
   }
 
   const isFavorite = isPaletteFavorite(getActivePalette());
+  getActiveSlideState()?.flip.classList.toggle("is-favorite", isFavorite);
   // A session can name the star for what it does there: "collect" in the community.
   const labels = activeSession?.getFavoriteLabels?.() ?? {
     favorite: t("viewer.action.favoriteAria"),
@@ -478,6 +486,7 @@ function editSlideNote(slideState) {
       if (isSaved) {
         const { createVersoNote } = await loadVersoTools();
         slideState.versoNote = palette.note;
+        setPrintNote(slideState.dressing, palette.note);
         getSlip()?.replaceWith(createVersoNote(palette, t("viewer.note.placeholder")));
       }
       return isSaved;
@@ -527,7 +536,10 @@ function createSlideState(palette, index) {
 
   const rectoFace = document.createElement("div");
   rectoFace.className = "palette-viewer-face palette-viewer-face--recto";
-  rectoFace.append(image, status);
+  const dressing = createPrintDressing(palette.note);
+  image.addEventListener("load", () => fitPrintDressing(flip, image));
+  rectoFace.append(image, dressing, status);
+  flip.classList.toggle("is-favorite", isPaletteFavorite(palette));
 
   const versoFace = document.createElement("div");
   versoFace.className = "palette-viewer-face palette-viewer-face--verso";
@@ -542,6 +554,7 @@ function createSlideState(palette, index) {
     flip,
     versoFace,
     image,
+    dressing,
     status,
     isFlipped: false,
     versoBuildState: canPaletteFlip(palette) ? "idle" : "unavailable",
@@ -908,6 +921,8 @@ function syncSessionPalettes({
       if (slideState.versoBuildState === "built" && slideState.versoNote !== palette.note) {
         slideState.versoBuildState = "idle";
       }
+      setPrintNote(slideState.dressing, palette.note);
+      slideState.flip.classList.toggle("is-favorite", isPaletteFavorite(palette));
       keptStates.set(index, slideState);
       previousStatesByPaletteId.delete(palette.id);
     }
@@ -921,6 +936,200 @@ function syncSessionPalettes({
   syncViewerChrome();
   scheduleTrackAlignment();
   return true;
+}
+
+function getSlidePrintBox(slideState, image) {
+  return fitPrint(
+    slideState.flip.getBoundingClientRect(),
+    image.naturalHeight / image.naturalWidth,
+  );
+}
+
+/** Resolves once the slide shows its picture, or when waiting longer is pointless. */
+function waitForSlideImage(slideState) {
+  return new Promise((resolve) => {
+    const startedAt = performance.now();
+    const check = () => {
+      if (
+        ["loaded", "error", "unavailable"].includes(slideState.loadState) ||
+        slideState.versoBuildState === "disposed" ||
+        performance.now() - startedAt > ARRIVAL_LOAD_TIMEOUT_MS
+      ) {
+        resolve(slideState.loadState === "loaded");
+        return;
+      }
+      window.requestAnimationFrame(check);
+    };
+    check();
+  });
+}
+
+/**
+ * Brings the active print in from where it lies. It flies as the picture that
+ * was tapped and lands on the slide, which takes over once its own is loaded.
+ * @param {HTMLElement | null | undefined} origin
+ */
+async function playArrival(origin) {
+  finishArrival();
+  const session = activeSession;
+  const slideState = getActiveSlideState();
+  const spot = canFlyPrints() && !slideState?.isFlipped ? findPrintSpot(origin) : null;
+  if (!session || !slideState || !spot) {
+    return;
+  }
+
+  let isOver = false;
+  let print = null;
+  const putBack = vacate(spot);
+  slideState.slide.classList.add("is-arriving");
+  const finish = () => {
+    if (isOver) {
+      return;
+    }
+    isOver = true;
+    window.removeEventListener("pointerdown", finish, { capture: true });
+    slideState.slide.classList.remove("is-arriving");
+    print?.remove();
+    putBack();
+  };
+  finishArrival = finish;
+  // A swipe or a tap on a control does not wait for the landing.
+  window.addEventListener("pointerdown", finish, { capture: true });
+
+  const isLoaded = waitForSlideImage(slideState);
+  if (!spot.image && !(await isLoaded)) {
+    finish();
+    return;
+  }
+  const picture = spot.image ?? slideState.image;
+  if (isOver || activeSession !== session) {
+    finish();
+    return;
+  }
+
+  const copy = /** @type {HTMLImageElement} */ (picture.cloneNode());
+  copy.className = "palette-card-image";
+  copy.hidden = false;
+  copy.removeAttribute("id");
+  copy.removeAttribute("style");
+  print = createLoosePrint(
+    [copy, slideState.dressing.cloneNode(true)],
+    getSlidePrintBox(slideState, picture),
+  );
+  fitPrintDressing(print.element, picture);
+  print.element.classList.toggle("is-favorite", slideState.flip.classList.contains("is-favorite"));
+  await print.liftFrom(spot);
+  await isLoaded;
+  finish();
+}
+
+/** A loose copy of the active print, on whichever side it shows, in its place. */
+function copyActivePrint() {
+  const slideState = getActiveSlideState();
+  if (!slideState || slideState.loadState !== "loaded" || !canFlyPrints()) {
+    return null;
+  }
+  const frame = slideState.flip.getBoundingClientRect();
+  if (!frame.width) {
+    return null;
+  }
+  const box = getSlidePrintBox(slideState, slideState.image);
+  const copy = /** @type {HTMLElement} */ (slideState.flip.cloneNode(true));
+  copy.classList.remove("is-peeking", "is-turning", "is-ribboning");
+  Object.assign(copy.style, {
+    position: "absolute",
+    left: `${frame.left - box.left}px`,
+    top: `${frame.top - box.top}px`,
+    width: `${frame.width}px`,
+    height: `${frame.height}px`,
+  });
+  const print = createLoosePrint([copy], box);
+  return {
+    ...print,
+    /** A print seen from the back turns over on its way. */
+    faceUp() {
+      void copy.offsetWidth;
+      copy.classList.remove("is-flipped");
+    },
+  };
+}
+
+/** Sends the active print back to its place while the viewer fades out. */
+async function playReturn() {
+  const palette = getActivePalette();
+  const origin = palette ? activeSession?.getOrigin?.(palette) : null;
+  // On the way to the camera its gallery closes too: there is no place to land.
+  if (!origin || (isLeavingForCamera && origin.closest("shared-panel"))) {
+    return;
+  }
+  const spot = findPrintSpot(origin);
+  const print = spot && copyActivePrint();
+  if (!spot || !print) {
+    return;
+  }
+  const putBack = vacate(spot);
+  print.faceUp();
+  await print.returnTo(spot);
+  putBack();
+  print.remove();
+}
+
+/**
+ * Throws the active print onto the undo slip once the deletion is staged, and
+ * lets the next one step in.
+ * @param {(palette: Palette, photoSource: string) => Promise<HTMLElement | null>} onDelete
+ * @param {Palette} palette
+ */
+async function throwAway(onDelete, palette) {
+  finishArrival();
+  const slideState = getActiveSlideState();
+  const print = copyActivePrint();
+  let thumbnail = null;
+  try {
+    thumbnail = await onDelete(
+      palette,
+      slideState?.loadState === "loaded" ? slideState.image.src : "",
+    );
+  } catch (error) {
+    print?.remove();
+    throw error;
+  }
+  if (!print) {
+    return;
+  }
+  const spot = findPrintSpot(thumbnail);
+  const putBack = vacate(spot);
+  print.faceUp();
+  void print.toss(spot).then(() => {
+    putBack();
+    print.remove();
+  });
+}
+
+/** The ribbon falls onto the print when the star has just been given. */
+function playRibbon() {
+  const flip = getActiveSlideState()?.flip;
+  if (!flip) {
+    return;
+  }
+  flip.classList.remove("is-ribboning");
+  void flip.offsetWidth;
+  flip.classList.toggle("is-ribboning", flip.classList.contains("is-favorite"));
+}
+
+function playStepIn() {
+  if (canFlyPrints()) {
+    getActiveSlideState()?.flip.animate?.(
+      [
+        { opacity: 0, scale: 0.94 },
+        { opacity: 1, scale: 1 },
+      ],
+      {
+        duration: 280,
+        easing: "ease-out",
+      },
+    );
+  }
 }
 
 function resetViewerFrame() {
@@ -952,7 +1161,7 @@ async function runAction(actionName) {
   setBusy(true);
   await runSessionBoundAction({
     isCurrent: () => activeSession === session,
-    run: () => action(palette),
+    run: () => (actionName === "onDelete" ? throwAway(session.onDelete, palette) : action(palette)),
     onCurrentSuccess: () => {
       if (actionName === "onPublish") {
         syncSessionPalettes({
@@ -964,10 +1173,14 @@ async function runAction(actionName) {
 
       if (actionName === "onDelete") {
         syncSessionPalettes({ fallbackIndex });
+        playStepIn();
         return;
       }
 
       syncViewerChrome();
+      if (actionName === "onToggleFavorite") {
+        playRibbon();
+      }
     },
     onCurrentFinally: () => setBusy(false),
   });
@@ -995,6 +1208,8 @@ function handleWindowResize() {
 function handleViewerPanelClosing() {
   clearPendingAdjacentPreload();
   clearPendingReturnFocus();
+  finishArrival();
+  void playReturn();
   const returnFocusTarget = activeSession?.returnFocusTarget;
   const connectedReturnFocusTarget = returnFocusTarget?.isConnected
     ? returnFocusTarget
@@ -1096,7 +1311,9 @@ function bindViewerPanelEvents() {
   cameraButton?.addEventListener(
     "click",
     () => {
+      isLeavingForCamera = true;
       closePaletteViewerOverlay();
+      isLeavingForCamera = false;
       closeSharedPanel("collection");
       closeSharedPanel("community");
     },
@@ -1140,6 +1357,8 @@ export function openPaletteViewerOverlay({
   getAttribution,
   getFavoriteLabels,
   onActiveIndexChange,
+  origin,
+  getOrigin,
   returnFocusTarget: requestedReturnFocusTarget,
 }) {
   if (isViewerDestroyed) {
@@ -1183,6 +1402,7 @@ export function openPaletteViewerOverlay({
     getAttribution,
     getFavoriteLabels,
     onActiveIndexChange,
+    getOrigin,
     returnFocusTarget,
   };
 
@@ -1192,7 +1412,14 @@ export function openPaletteViewerOverlay({
   setBusy(false);
   openSharedPanel("catch-details", { closeOtherPanels: false, returnFocusTarget });
   scheduleTrackAlignment();
-  playFlipPeekHint();
+  // The print lands on its slide, which has to be the one on screen by then.
+  scrollToActiveSlide();
+  const openedSession = activeSession;
+  void playArrival(origin).then(() => {
+    if (activeSession === openedSession) {
+      playFlipPeekHint();
+    }
+  });
   onActiveIndexChange?.(activeSession.activeIndex, activeSession.palettes.length);
   return true;
 }
@@ -1203,10 +1430,15 @@ export function refreshPaletteViewerOverlay(options = {}) {
   }
 
   const currentPalette = getActivePalette();
-  return syncSessionPalettes({
+  const didSync = syncSessionPalettes({
     preferredPaletteId: options.preferredPaletteId ?? currentPalette?.id ?? null,
     fallbackIndex: options.fallbackIndex ?? activeSession.activeIndex,
   });
+  if (didSync && options.arriveFrom) {
+    scrollToActiveSlide();
+    void playArrival(options.arriveFrom);
+  }
+  return didSync;
 }
 
 export function closePaletteViewerOverlay() {

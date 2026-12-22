@@ -10,7 +10,7 @@ import { boundaryFeedback, detentFeedback, unlockUiFeedback } from "../ui-feedba
 import { createCalendarMonth } from "./calendar.js";
 import { createCollectionRail } from "./collection-rail.js";
 import { createDayContentVirtualizer } from "./day-virtualizer.js";
-import { groupPalettesByDay, groupPalettesByMonth } from "./grouping.js";
+import { getPaletteDayKey, groupPalettesByDay, groupPalettesByMonth } from "./grouping.js";
 import {
   createBandCard,
   createChipCard,
@@ -578,13 +578,35 @@ export function createGalleryPresenter({
     lifecycle.registerCleanup(subscribeAppSettings(handleSettingsChange));
   }
 
+  const findCard = (paletteId) =>
+    /** @type {HTMLElement | null} */ (
+      grid.querySelector(`.palette-card[data-palette-id="${CSS.escape(String(paletteId))}"]`)
+    );
+
+  /**
+   * Where a catch lies in the current view, brought into view if it is mounted:
+   * its card, or the pile of its day. The spectrum has no photos to land on.
+   * @param {Palette} palette
+   */
+  function findPrint(palette) {
+    if (viewMode === "spectrum") {
+      return null;
+    }
+    const print =
+      viewMode === "calendar"
+        ? /** @type {HTMLElement | null} */ (
+            grid.querySelector(`[data-day="${getPaletteDayKey(palette)}"]`)
+          )
+        : findCard(palette.id);
+    print?.scrollIntoView({ block: "nearest" });
+    return print;
+  }
+
   return {
     bind,
     destroyVirtualizer,
-    findCard: (paletteId) =>
-      /** @type {HTMLElement | null} */ (
-        grid.querySelector(`.palette-card[data-palette-id="${CSS.escape(String(paletteId))}"]`)
-      ),
+    findCard,
+    findPrint,
     getColumns,
     getLocale: () => locale,
     getViewMode: () => viewMode,

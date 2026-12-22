@@ -133,16 +133,6 @@
   animation: toast-progress-fill var(--toast-duration) linear forwards;
 }
 
-.toast[data-toast-type="undo"]:not(.is-top) {
-  pointer-events: none;
-}
-
-.toast[data-toast-type="undo"]:not(.is-top) .toast-message,
-.toast[data-toast-type="undo"]:not(.is-top) .toast-action,
-.toast[data-toast-type="undo"]:not(.is-top) .toast-progress {
-  opacity: 0;
-}
-
 .toast--default .toast-progress-bar {
   background: rgb(255 255 255 / 42%);
 }
@@ -176,4 +166,123 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* ── undo slip: a deleted print on paper of its own color ── */
+
+.toast--slip {
+  gap: var(--space-16);
+  padding: var(--space-8) 0.75rem;
+  overflow: visible;
+  border: none;
+  border-radius: 0.75rem;
+  background: var(--note-paper);
+  color: var(--note-ink);
+}
+
+/* Sits higher than the slip, like the print on the note sheet. */
+.toast-pile {
+  position: relative;
+  flex-shrink: 0;
+  width: 3rem;
+  aspect-ratio: 1 / 1.22;
+  margin-top: calc(var(--space-16) * -1);
+  rotate: -6deg;
+}
+
+.toast-pile > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 1px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+}
+
+.toast-pile > i:nth-child(1) {
+  rotate: 11deg;
+}
+
+.toast-pile > i:nth-child(2) {
+  rotate: -8deg;
+}
+
+.toast-pile > i:nth-child(3) {
+  rotate: 4deg;
+  translate: 0 -5px;
+}
+
+.toast--slip .toast-message {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.toast-caption {
+  margin: 2px 0 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+  opacity: 0.65;
+}
+
+.toast--slip .toast-action {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  transition: scale var(--duration-settle) var(--easing-spring);
+}
+
+.toast--slip .toast-action:active {
+  scale: 0.88;
+}
+
+.toast--slip .toast-action svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toast--slip .toast-ring-track {
+  stroke: color-mix(in srgb, var(--note-ink) 14%, transparent);
+}
+
+.toast--slip .toast-ring {
+  stroke: var(--note-accent);
+  stroke-dasharray: 1;
+  rotate: -90deg;
+  transform-origin: center;
+  animation: toast-ring-drain var(--toast-duration) linear forwards;
+}
+
+.toast--slip .toast-progress {
+  display: none;
+}
+
+.toast[data-toast-type="undo"]:not(.is-top) {
+  pointer-events: none;
+}
+
+.toast[data-toast-type="undo"]:not(.is-top) .toast-message,
+.toast[data-toast-type="undo"]:not(.is-top) .toast-action,
+.toast[data-toast-type="undo"]:not(.is-top) .toast-progress {
+  opacity: 0;
+}
+
+.toast--slip:not(.is-top) :is(.toast-pile, .toast-caption) {
+  opacity: 0;
+}
+
+@keyframes toast-ring-drain {
+  to {
+    stroke-dashoffset: 1;
+  }
 }

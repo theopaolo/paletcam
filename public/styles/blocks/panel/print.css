@@ -1,0 +1,112 @@
+/* A catch as a physical print: its ribbon, the note in its border, and the
+   loose copy print-flight.js moves between a gallery, the viewer and the undo
+   slip. */
+
+/* Lies exactly over the polaroid's picture; sizes inside follow its width. */
+.print-dressing {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  aspect-ratio: 1 / var(--print-ratio, 1.22);
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+/* The border under the strip is 16% of the width (frameBottom in
+   palette-polaroid-renderer.js), its sides 5.5%. */
+.print-caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  height: 16cqw;
+  padding-inline: 5.5cqw;
+  border-radius: 0 0 1cqw 1cqw;
+  background: var(--color-polaroid-footer-light);
+  color: var(--color-surface-ink);
+  font-family: var(--font-family-body);
+  font-size: max(4.4cqw, var(--font-size-xs));
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.print-caption > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--caption-lines, 1);
+}
+
+/* ── ribbon: the only mark a favourite carries ── */
+
+.is-favorite > .print-dressing::before,
+.is-favorite > * > .print-dressing::before,
+.palette-card--swatch.is-favorite .palette-swatch-media::after,
+.palette-card:is(.palette-card--chip, .palette-card--band, .palette-card--ring).is-favorite::after,
+.calendar-print.is-favorite::after {
+  content: "";
+  position: absolute;
+  top: -2.5%;
+  left: 9%;
+  z-index: 3;
+  width: max(9%, 0.4375rem);
+  aspect-ratio: 10 / 17;
+  background:
+    linear-gradient(rgb(0 0 0 / 28%), transparent 22%),
+    var(--color-accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  pointer-events: none;
+}
+
+/* Tiles are cut at their edge, so the ribbon hangs from inside. */
+.palette-card--swatch.is-favorite .palette-swatch-media::after,
+.palette-card--chip.is-favorite::after {
+  top: 0;
+}
+
+/* Falls into place when the star is tapped, not each time a card appears. */
+.is-ribboning .print-dressing::before {
+  animation: print-ribbon-drop 0.5s var(--easing-spring);
+  transform-origin: top;
+}
+
+@keyframes print-ribbon-drop {
+  0% {
+    translate: 0 -60%;
+    scale: 1 0.2;
+  }
+
+  55% {
+    scale: 1 1.18;
+  }
+}
+
+/* ── in the air ── */
+
+.loose-print {
+  position: fixed;
+  z-index: 1200;
+  pointer-events: none;
+  filter: drop-shadow(var(--shadow-card-lift));
+  will-change: translate, scale, rotate;
+}
+
+.loose-print-cutout {
+  position: absolute;
+  inset: 0;
+  perspective: 62.5rem;
+}
+
+.loose-print-cutout > .palette-card-image {
+  width: 100%;
+  height: 100%;
+  background: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-ribboning .print-dressing::before {
+    animation: none;
+  }
+}

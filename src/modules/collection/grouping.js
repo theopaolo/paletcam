@@ -53,6 +53,11 @@ function getDayKey(date) {
   return `${year}-${month}-${day}`;
 }
 
+/** The local day a palette was caught, like "2026-09-14". @param {Palette} palette */
+export function getPaletteDayKey(palette) {
+  return getDayKey(getPaletteTimestampDate(palette.timestamp));
+}
+
 /**
  * @param {Palette[]} palettes
  * @returns {DayGroup[]}

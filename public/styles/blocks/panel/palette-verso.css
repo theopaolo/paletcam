@@ -109,11 +109,11 @@
   display: grid;
   place-items: center;
   backface-visibility: hidden;
+  container-type: size;
 }
 
 .palette-viewer-face--verso {
   transform: rotateY(180deg);
-  container-type: size;
 }
 
 /* Sized like the recto polaroid: contain-fit at the polaroid card ratio

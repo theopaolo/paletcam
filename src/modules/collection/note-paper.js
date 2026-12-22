@@ -32,13 +32,18 @@ export function getNotePaper(palette) {
   };
 }
 
+/** The dye as CSS declarations. @param {Palette} palette */
+export function getNotePaperStyle(palette) {
+  const { paper, ink, accent, onAccent } = getNotePaper(palette);
+  return `--note-paper: ${paper}; --note-ink: ${ink}; --note-accent: ${accent}; --note-on-accent: ${onAccent}`;
+}
+
 /** @param {HTMLElement} element @param {Palette} palette */
 export function applyNotePaper(element, palette) {
-  const { paper, ink, accent, onAccent } = getNotePaper(palette);
-  element.style.setProperty("--note-paper", paper);
-  element.style.setProperty("--note-ink", ink);
-  element.style.setProperty("--note-accent", accent);
-  element.style.setProperty("--note-on-accent", onAccent);
+  for (const declaration of getNotePaperStyle(palette).split("; ")) {
+    const [name, value] = declaration.split(": ");
+    element.style.setProperty(name, value);
+  }
 }
 
 /**

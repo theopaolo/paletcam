@@ -399,10 +399,6 @@
   border-radius: 50%;
 }
 
-.palette-card--ring.is-favorite::after {
-  border-radius: 50%;
-}
-
 @supports (animation-timeline: view()) {
   .palette-ring {
     animation: palette-ring-turn linear both;

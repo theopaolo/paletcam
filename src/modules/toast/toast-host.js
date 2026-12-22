@@ -123,6 +123,7 @@ class ToastHostElement extends LitElement {
       onAction: typeof options.onUndo === "function" ? options.onUndo : undefined,
       onExpire: typeof options.onExpire === "function" ? options.onExpire : undefined,
       onDismiss: typeof options.onDismiss === "function" ? options.onDismiss : undefined,
+      print: options.print ?? null,
     };
 
     this._interruptStandardToastIfNeeded();
@@ -527,6 +528,10 @@ class ToastHostElement extends LitElement {
   _getToastClassName(item) {
     const classNames = ["toast", `toast--${item.entry.variant}`];
 
+    if (item.entry.print) {
+      classNames.push("toast--slip");
+    }
+
     if (item.entry.visible) {
       classNames.push("is-visible");
     }
@@ -549,7 +554,40 @@ class ToastHostElement extends LitElement {
       styleFragments.push(`z-index: ${item.zIndex}`);
     }
 
+    if (item.entry.print) {
+      styleFragments.push(item.entry.print.style);
+    }
+
     return styleFragments.join("; ");
+  }
+
+  /** The deleted print, on sheets for the others that went with it. */
+  _renderPrint({ print }) {
+    return html`
+      <span class="toast-pile" aria-hidden="true">
+        ${print.sheets.map((color) => html`<i style=${`background-color: ${color}`}></i>`)}
+        <img class="toast-print" src=${print.source} alt="" />
+      </span>
+    `;
+  }
+
+  /** The undo arrow inside a ring that runs out with the time left. */
+  _renderUndoMark(entry) {
+    return html`
+      <svg viewBox="0 0 44 44" aria-hidden="true">
+        <circle class="toast-ring-track" cx="22" cy="22" r="20"></circle>
+        <circle
+          class="toast-ring"
+          cx="22"
+          cy="22"
+          r="20"
+          pathLength="1"
+          style=${`--toast-duration: ${entry.duration}ms`}
+        ></circle>
+        <path d="m20 27-5-5 5-5"></path>
+        <path d="M15 22h9.5a5 5 0 0 1 0 10H22"></path>
+      </svg>
+    `;
   }
 
   render() {
@@ -572,15 +610,23 @@ class ToastHostElement extends LitElement {
             data-toast-type=${item.entry.type}
             style=${this._getToastStyle(item)}
           >
+            ${item.entry.print ? this._renderPrint(item.entry) : null}
             ${
-              item.entry.details
+              item.entry.print
                 ? html`
+                  <div class="toast-body">
+                    <p class="toast-message">${item.entry.message}</p>
+                    <p class="toast-caption">${item.entry.print.caption}</p>
+                  </div>
+                `
+                : item.entry.details
+                  ? html`
                   <div class="toast-body">
                     <p class="toast-message">${item.entry.message}</p>
                     <p class="toast-details">${item.entry.details}</p>
                   </div>
                 `
-                : html`<p class="toast-message">${item.entry.message}</p>`
+                  : html`<p class="toast-message">${item.entry.message}</p>`
             }
             ${
               item.entry.actionLabel
@@ -588,10 +634,11 @@ class ToastHostElement extends LitElement {
                   <button
                     type="button"
                     class="toast-action"
+                    aria-label=${item.entry.actionLabel}
                     ?disabled=${item.entry.phase === "closing"}
                     @click=${() => this._handleActionClick(item.entry)}
                   >
-                    ${item.entry.actionLabel}
+                    ${item.entry.print ? this._renderUndoMark(item.entry) : item.entry.actionLabel}
                   </button>
                 `
                 : null

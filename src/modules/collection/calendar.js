@@ -59,16 +59,21 @@ function toStripeStops(colors) {
   return stops.join(", ");
 }
 
+/** The catch on top of a day's pile: its favourite, else its latest. @param {Palette[]} palettes */
+export function getDayCover(palettes) {
+  return palettes.find(isPaletteFavorite) ?? palettes[0];
+}
+
 /**
  * A day as a small pile of prints: a polaroid of the catch that speaks for it,
  * the date in its border, and a sheet of color behind it for each other catch.
  */
 function createDayCell(dayGroup, date, { onOpenDay, scrollRoot }) {
-  // The day's favourite, else its latest catch.
-  const cover = dayGroup.palettes.find(isPaletteFavorite) ?? dayGroup.palettes[0];
+  const cover = getDayCover(dayGroup.palettes);
   const cell = document.createElement("button");
   cell.type = "button";
   cell.className = "calendar-day";
+  cell.dataset.day = dayGroup.key;
   cell.setAttribute(
     "aria-label",
     `${new Intl.DateTimeFormat(getIntlLocale(), { dateStyle: "long" }).format(date)} · ${dayGroup.paletteCount}`,
@@ -88,6 +93,7 @@ function createDayCell(dayGroup, date, { onOpenDay, scrollRoot }) {
 
   const print = document.createElement("span");
   print.className = "calendar-print";
+  print.classList.toggle("is-favorite", isPaletteFavorite(cover));
   const photo = createPhotoCutout({
     card: cell,
     trigger: cell,

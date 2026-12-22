@@ -43,12 +43,16 @@ class SharedPanelElement extends LitElement {
       background-color: #1b1b1b;
       color: var(--color-text-primary, #f0f0f0);
       transform: translateX(var(--panel-slide-from, 100%));
-      transition: transform var(--duration-fast) cubic-bezier(0.65, 0.05, 0.36, 1);
+      opacity: var(--panel-closed-opacity, 1);
+      transition:
+        transform var(--duration-fast) cubic-bezier(0.65, 0.05, 0.36, 1),
+        opacity var(--duration-fast) var(--easing-standard);
       pointer-events: auto;
     }
 
     :host([open]) .panel-shell {
       transform: translateX(0);
+      opacity: 1;
     }
 
     .panel-header {

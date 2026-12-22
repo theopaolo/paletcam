@@ -197,6 +197,19 @@
   filter: drop-shadow(var(--shadow-card-lift));
 }
 
+/* Its print is still in the air. */
+.palette-viewer-slide.is-arriving .palette-viewer-flip {
+  visibility: hidden;
+}
+
+/* The picture is contain-fit, so the dressing takes the same box. */
+.palette-viewer-face--recto > .print-dressing {
+  --caption-lines: 2;
+
+  inset: auto;
+  width: min(100cqw, 100cqh / var(--print-ratio, 1.22));
+}
+
 .palette-viewer-status {
   margin: 0;
   width: 100%;

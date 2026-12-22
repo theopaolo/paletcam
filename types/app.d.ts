@@ -438,7 +438,19 @@ interface StandardToastOptions {
   onExpire?: () => void;
 }
 
+/** The deleted catch, shown on the undo slip and dyeing it. */
+interface UndoToastPrint {
+  source: string;
+  /** When it was caught. */
+  caption: string;
+  /** CSS declarations of the dye, see `getNotePaperStyle`. */
+  style: string;
+  /** Colors of the other catches deleted with it, as sheets behind the print. */
+  sheets: string[];
+}
+
 interface UndoToastOptions {
+  print?: UndoToastPrint | null;
   actionLabel?: string;
   duration?: number;
   onUndo?: () => void;
@@ -699,8 +711,13 @@ interface PaletteViewerOpenOptions {
   onExport?: (palette: Palette) => void | Promise<void>;
   onExportVerso?: (palette: Palette) => void | Promise<void>;
   onPublish?: (palette: Palette) => void | Promise<void>;
-  onDelete?: (palette: Palette) => void | Promise<void>;
+  /** Resolves to the undo slip's thumbnail, where the thrown print lands. */
+  onDelete?: (palette: Palette, photoSource: string) => Promise<HTMLElement | null>;
   onToggleFavorite?: (palette: Palette) => unknown;
+  /** What was tapped to open the viewer: the first print flies in from there. */
+  origin?: HTMLElement | null;
+  /** Where a print goes back to when the viewer closes on it. */
+  getOrigin?: (palette: Palette) => HTMLElement | null;
   /** Makes the back of the catch writable. Resolves to `false` when the note could not be saved. */
   onSaveNote?: (palette: Palette, note: string) => Promise<boolean>;
   getPublishAction?: (palette: Palette) => PublicationAction;

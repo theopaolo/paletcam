@@ -11,6 +11,7 @@
 @import url("palette-viewer.css");
 @import url("palette-verso.css");
 @import url("note-sheet.css");
+@import url("print.css");
 
 /* Shared panels */
 .collection-panel,
@@ -34,7 +35,11 @@
   --panel-close-button-margin-left: 0;
 }
 
+/* The print carries the eye here (print-flight.js), so the viewer fades in
+   around it instead of sliding over. */
 .catch-details-panel {
+  --panel-slide-from: 0;
+  --panel-closed-opacity: 0;
   --shared-panel-z-index: 1102;
   --shared-panel-padding: 0;
   --shared-panel-shell-overflow-y: hidden;

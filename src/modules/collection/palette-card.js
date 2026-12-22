@@ -3,6 +3,7 @@ import { t } from "../../i18n.js";
 import { reportAppError } from "../error-reporting.js";
 import { loadImageElementAsset } from "../image-element-loader.js";
 import { isPaletteFavorite } from "./collection-filter.js";
+import { createPrintDressing, fitPrintDressing, setPrintNote } from "./print-dressing.js";
 import { getPolaroidPhotoCrop } from "./palette-polaroid-renderer.js";
 import {
   getPaletteGalleryPreviewAsset,
@@ -100,9 +101,8 @@ function applyPaletteBloomToCard(card, palette) {
 }
 
 /**
- * Favourites are marked by a hairline frame the stylesheet draws from this
- * class, not by an icon, so the gallery gains no extra control. The star that
- * toggles the state lives in the viewer.
+ * Favourites are marked by a ribbon the stylesheet draws from this class. The
+ * star that toggles the state lives in the viewer.
  * @param {Element | null} card @param {boolean} isFavorite
  */
 export function setPaletteCardFavoriteState(card, isFavorite) {
@@ -112,6 +112,11 @@ export function setPaletteCardFavoriteState(card, isFavorite) {
 
   card.classList.toggle("is-favorite", isFavorite);
   return true;
+}
+
+/** @param {Element | null} card @param {string | null | undefined} note */
+export function setPaletteCardNote(card, note) {
+  setPrintNote(card?.querySelector(".print-dressing"), note);
 }
 
 function createSelectionIndicator() {
@@ -504,7 +509,8 @@ export function createPaletteCard({
   previewLoader.className = "palette-card-loader";
   previewLoader.setAttribute("aria-hidden", "true");
 
-  trigger.append(previewImage, previewLoader);
+  previewImage.addEventListener("load", () => fitPrintDressing(card, previewImage));
+  trigger.append(previewImage, previewLoader, createPrintDressing(palette.note));
   card.append(trigger, createPublicationBadge(palette), createSelectionIndicator());
 
   if (palette.captureMode === "ral") {

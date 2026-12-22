@@ -1,8 +1,7 @@
 /* The favourite star, shared by the viewer action bar and the toolbar filter
-   chip, plus the hairline frame that marks a starred capture in the gallery.
-   Gallery cards carry no icon: a grid of captures should read as images, not as
-   a wall of controls. One SVG carries both an outline and a filled path; only
-   the opacity changes on toggle, so the star never re-flows mid-animation. */
+   chip. One SVG carries both an outline and a filled path; only the opacity
+   changes on toggle, so the star never re-flows mid-animation. On a print the
+   mark is a ribbon, see print.css. */
 
 .favorite-icon-outline,
 .favorite-icon-fill {
@@ -20,40 +19,6 @@
 
 [aria-pressed="true"] .favorite-icon-fill {
   opacity: 1;
-}
-
-/* ── Gallery card frame ── */
-
-/* The frame is the only signal a starred capture gets in the grid, so it runs
-   at full strength: a 1px line at partial opacity vanished against the white
-   card edge while scrolling.
-
-   Swatch cards are `display: contents`, so a pseudo-element on the card would
-   become a stray grid cell. Their frame goes on the media tile, the row's only
-   real box. */
-.palette-card:not(.palette-card--swatch).is-favorite::after,
-.palette-card--swatch.is-favorite .palette-swatch-media::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border: 2px solid var(--color-accent);
-  pointer-events: none;
-}
-
-/* Where the mask is available the same hairline carries the metal gradient, so
-   it catches light down its length instead of reading as a flat rule. Guarded
-   because without the mask the gradient would fill the card, not its edge. */
-@supports (mask-composite: exclude) {
-  .palette-card:not(.palette-card--swatch).is-favorite::after,
-  .palette-card--swatch.is-favorite .palette-swatch-media::after {
-    border-color: transparent;
-    background: var(--gradient-accent-metal) border-box;
-    mask:
-      linear-gradient(#000 0 0) padding-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-  }
 }
 
 /* ── Viewer action ── */

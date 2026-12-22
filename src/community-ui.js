@@ -194,6 +194,10 @@ async function openCatchViewer(paletteId, returnFocusTarget = null) {
             void activeController().loadMore();
           }
         },
+        origin: /** @type {HTMLElement | null | undefined} */ (
+          returnFocusTarget?.closest(".palette-card")
+        ),
+        getOrigin: galleryPresenter.findPrint,
         returnFocusTarget,
       },
       { canOpen: () => Boolean(elements.panel?.classList.contains("visible")) },
