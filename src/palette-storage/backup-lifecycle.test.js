@@ -35,6 +35,7 @@ test("backup ownership ends with the singleton app lifetime", async () => {
     stageImportBatch: async () => 0,
   }));
   mock.module(recordsModuleUrl, () => ({
+    normalizePaletteNote: (value) => value,
     normalizeStoredPaletteRecord: (record) => record,
   }));
 
