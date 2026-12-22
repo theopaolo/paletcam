@@ -226,6 +226,12 @@ export function formHeap(chips, { width, height, art }) {
     };
     ranks[index] = rank / chips.length;
   });
+  // On a short screen the heap packs down rather than climb into the words.
+  const peak = height - Math.min(...poses.map(({ y }) => y)) + size * 0.7;
+  const packed = Math.min(1, (height - art.y) / peak);
+  for (const pose of poses) {
+    pose.y = height - (height - pose.y) * packed;
+  }
   return still(poses, {
     duration: 1150,
     stagger: 0.45,

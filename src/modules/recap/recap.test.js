@@ -75,6 +75,14 @@ describe("formations", () => {
     }
   });
 
+  test("the heap stays under the words on a short screen", () => {
+    const short = { width: 320, height: 568, art: { x: 24, y: 300, w: 272, h: 244 } };
+    const { pose } = formHeap(chips, short);
+    chips.forEach((_, index) => {
+      expect(pose(index, 0).y).toBeGreaterThan(short.art.y);
+    });
+  });
+
   test("the bloom keeps the shades of one color and puts the others away", () => {
     const { pose } = formBloom(chips, stage, RED, 0.09);
     chips.forEach(({ color }, index) => {

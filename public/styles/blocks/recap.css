@@ -153,7 +153,7 @@
   overflow: clip;
 }
 
-.recap-heading span {
+.recap-heading > * > span {
   display: block;
 }
 
@@ -175,7 +175,7 @@
   font-size: var(--font-size-xl);
 }
 
-:where([data-playing="motion"]) .recap-heading span {
+:where([data-playing="motion"]) .recap-heading > * > span {
   animation: recap-rise 0.62s var(--recap-ease) var(--wait, 0s) backwards;
 }
 
@@ -189,14 +189,27 @@
 
 /* A digit of the counter: its slot is held open by the digit it stops on, unseen,
    and the drum turns behind it. */
-.recap-heading .recap-digit {
+.recap-figure {
+  display: block;
+  font-size: clamp(3.25rem, 18vw, 5.25rem);
+  line-height: 0.92;
+  white-space: nowrap;
+}
+
+.recap-unit {
+  display: block;
+  font-size: var(--font-size-lg);
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.recap-digit {
   position: relative;
   display: inline-block;
   color: transparent;
 
   /* a passing 0 is wider than the slot of a 1 */
   clip-path: inset(0 -0.12em);
-  animation: none;
 }
 
 .recap-digit i {

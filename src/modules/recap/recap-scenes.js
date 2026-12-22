@@ -168,7 +168,11 @@ function setOnDrums(line, total) {
     return slot;
   });
   line.parentElement?.setAttribute("aria-label", text);
-  line.replaceChildren(text.slice(0, at), ...slots, text.slice(at + figure.length));
+  // A line of its own for the figure, or a busy year would break in the middle of it.
+  const row = create("span", "recap-figure");
+  row.append(...slots);
+  const words = `${text.slice(0, at)}${text.slice(at + figure.length)}`.trim();
+  line.replaceChildren(row, create("span", "recap-unit", words));
 }
 
 /** A catch as a print. @param {Palette | CommunityFeedItem} entry */

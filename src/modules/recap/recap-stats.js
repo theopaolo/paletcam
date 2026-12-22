@@ -44,14 +44,26 @@ function rankKeyColors(palettes) {
   return (chromatic.length > 0 ? chromatic : keyed)
     .map(({ palette, key }) => {
       const lab = toLab(key.color);
-      const holders = caught
-        .filter(({ labs }) => labs.some((other) => labDistance(lab, other) < COLOR_FAMILY_DISTANCE))
-        .map((entry) => entry.palette);
-      const gap = Math.min(
-        ...caught
-          .filter((entry) => entry.palette !== palette)
-          .flatMap(({ labs }) => labs.map((other) => labDistance(lab, other))),
-      );
+      // One plain pass: a year can hold a thousand catches, each against all the others.
+      /** @type {Palette[]} */
+      const holders = [];
+      let gap = Number.POSITIVE_INFINITY;
+      for (const other of caught) {
+        let closest = Number.POSITIVE_INFINITY;
+        for (const { L, a, b } of other.labs) {
+          const square = (lab.L - L) ** 2 + (lab.a - a) ** 2 + (lab.b - b) ** 2;
+          if (square < closest) {
+            closest = square;
+          }
+        }
+        const distance = Math.sqrt(closest);
+        if (distance < COLOR_FAMILY_DISTANCE) {
+          holders.push(other.palette);
+        }
+        if (other.palette !== palette && distance < gap) {
+          gap = distance;
+        }
+      }
       return { color: key.color, lab, palette, holders, gap };
     })
     .sort((one, other) => other.holders.length - one.holders.length);
