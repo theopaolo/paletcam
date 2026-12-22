@@ -483,7 +483,8 @@ export function formHalo(chips, { width, art }) {
   const outer = Math.min(width * 0.74, art.h * 0.53 - 14);
   const inner = outer * 0.5;
   const spread = (outer - inner) / Math.max(1, rings - 1);
-  const sizeOf = (ring) => inner + ring * spread;
+  // A ring alone goes around the prints, not behind them.
+  const sizeOf = (ring) => (rings === 1 ? outer : inner + ring * spread);
   const total = Array.from({ length: rings }, (_, ring) => sizeOf(ring)).reduce((a, b) => a + b, 0);
   /** @type {Map<number, { radius: number, angle: number, way: number, w: number }>} */
   const seats = new Map();

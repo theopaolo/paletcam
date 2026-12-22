@@ -79,6 +79,7 @@ const E2E_TITLES = Object.freeze([
   "tests/e2e/recap.spec.js::a month of the calendar opens its poster and closes back on the calendar",
   "tests/e2e/recap.spec.js::the year in color tells its figures and ends on its poster",
   "tests/e2e/recap.spec.js::the year in color goes on by itself, waits for a held finger and shows a single favourite",
+  "tests/e2e/recap.spec.js::the year in color pauses with its button, and a tap on the favourites turns the page",
   "tests/e2e/community.spec.js::keeps the sign-in step when changing language and lets you correct the email",
   "tests/e2e/settings-data.spec.js::keeps the recovery code available when a new backup needs a retry",
   "tests/e2e/storage-v4-migration.spec.js::upgrades a same-origin version 3 database through the current asset schema",

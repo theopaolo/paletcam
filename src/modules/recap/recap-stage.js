@@ -24,6 +24,8 @@ const LONGEST_STEP = 0.25;
 /** Frames longer than this, this many times in a row, and the stage gets coarser. */
 const SLOW_FRAME = 0.026;
 const SLOW_FRAMES = 12;
+/** A paused scene still gets to take its place, in seconds. */
+const SETTLE_SECONDS = 2;
 /** A new sheet covers the old one well before the chips have landed. */
 export const QUICK_FLOOD = Object.freeze({ from: 0, to: 0.38 });
 
@@ -72,6 +74,7 @@ export function createRecapStage(canvas, chips, { isStill }) {
   /** How late each chip leaves, as a share of the move. */
   const delays = new Float32Array(chips.length);
   let isHeld = false;
+  let isPaused = false;
   let direction = 1;
   let speed = 1;
   let ground = "";
@@ -282,8 +285,13 @@ export function createRecapStage(canvas, chips, { isStill }) {
   function tick(now) {
     const step = Math.min(LONGEST_STEP, (now - previousNow) / 1000);
     previousNow = now;
+    const isFrozen = isPaused && time > SETTLE_SECONDS;
     const isMoving =
-      share < 1 || isHeld || isPoked || floods.length > 0 || !(act?.isResting?.() ?? false);
+      share < 1 ||
+      isHeld ||
+      isPoked ||
+      floods.length > 0 ||
+      !(isFrozen || (act?.isResting?.() ?? false));
     if (isMoving) {
       watchPace(step);
     }
@@ -297,7 +305,7 @@ export function createRecapStage(canvas, chips, { isStill }) {
           last = null;
         }
       }
-      if (!isHeld) {
+      if (!isHeld && !(isFrozen && share >= 1)) {
         time += step;
       }
       for (const flood of floods) {
@@ -337,6 +345,10 @@ export function createRecapStage(canvas, chips, { isStill }) {
 
   return {
     resize,
+    /** Stops what turns or breathes in a scene. Moves between scenes still play. @param {boolean} value */
+    setPaused(value) {
+      isPaused = value;
+    },
     /**
      * Begins a move to the next act, from wherever the chips are.
      * @param {Act} next

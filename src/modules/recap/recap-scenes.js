@@ -45,6 +45,7 @@ import { COLOR_FAMILY_DISTANCE, getSheetDye } from "./recap-stats.js";
  * @property {(whenCalm: () => Promise<any>) => void} [prepare] Called once, a few scenes ahead.
  *   Printing a photo costs several frames: it waits for `whenCalm` before each one.
  * @property {() => void} [onEnter]
+ * @property {(isRunning: boolean) => void} [onRun] The story runs or waits. Never called under reduced motion.
  * @property {(x: number, y: number) => boolean} [isPlayground] Where a tap plays with the chips rather than turn the page.
  * @property {() => void} [dispose]
  */
@@ -395,53 +396,66 @@ function createRarestScene(recap, name) {
   };
 }
 
+/** How long a print stays in front of the hand: all of them have been there when the page turns. */
+const FRONT_MS = 1300;
+
 /**
- * Prints held like a hand of cards. A tap sends the front one to the back.
+ * Prints held like a hand of cards. While the story runs, the front one goes to
+ * the back by itself. A tap is left to the deck, to turn the page.
  * @param {(Palette | CommunityFeedItem)[]} entries
  */
 function createFan(entries) {
-  const fan = create("button", "recap-fan");
-  fan.setAttribute("aria-label", t("recap.fan"));
+  const fan = create("div", "recap-fan");
   const prints = entries.slice(0, FAN_SIZE).reverse().map(createPrint);
   fan.append(...prints.map(({ print }) => print));
+  /** From the back to the front. Their order in the page never changes: moved, they would play their entrance again. */
+  let hand = prints.map(({ print }) => print);
   const deal = () => {
-    const cards = /** @type {HTMLElement[]} */ ([...fan.children]);
-    cards.forEach((card, index) => {
+    hand.forEach((card, index) => {
       card.style.setProperty("--i", String(index));
-      card.style.setProperty("--spread", String(index - (cards.length - 1) / 2));
+      card.style.setProperty("--spread", String(index - (hand.length - 1) / 2));
     });
   };
   // Prints that failed to load have left the fan.
-  new MutationObserver(deal).observe(fan, { childList: true });
+  new MutationObserver(() => {
+    hand = hand.filter((card) => card.isConnected || !fan.isConnected);
+    deal();
+  }).observe(fan, { childList: true });
   deal();
-  let isDealing = false;
-  fan.addEventListener("click", async () => {
-    const front = fan.lastElementChild;
-    if (isDealing || !front || fan.childElementCount < 2) {
+
+  const showNext = async () => {
+    const front = hand.at(-1);
+    const next = hand.at(-2);
+    // Never a blank print in front.
+    if (!front || !next?.querySelector("img")?.naturalWidth) {
       return;
     }
-    isDealing = true;
-    detentFeedback("density");
     const aside = { transform: "translate(92%, -8%) rotate(12deg)" };
-    if (!isStill()) {
-      await front.animate([{ transform: "none" }, aside], {
-        duration: 170,
-        easing: "cubic-bezier(0.3, 0, 0.6, 1)",
-      }).finished;
-    }
-    fan.prepend(front);
-    if (!isStill()) {
-      await front.animate([aside, { transform: "none" }], {
-        duration: 260,
-        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-      }).finished;
-    }
-    isDealing = false;
-  });
+    await front.animate([{ transform: "none" }, aside], {
+      duration: 170,
+      easing: "cubic-bezier(0.3, 0, 0.6, 1)",
+    }).finished;
+    hand = [front, ...hand.filter((card) => card !== front)];
+    deal();
+    front.animate([aside, { transform: "none" }], {
+      duration: 260,
+      easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    });
+  };
+
+  /** An animation of nothing, for a clock that can be paused. */
+  const clock = new Animation(new KeyframeEffect(fan, [], { duration: FRONT_MS }));
+  clock.onfinish = () => {
+    clock.play();
+    void showNext().catch(() => {});
+  };
   return {
     fan,
     // The one in front first.
     prepare: (whenCalm) => void loadPrints([...prints].reverse(), whenCalm),
+    onEnter: () => clock.cancel(),
+    onRun: (isRunning) => (isRunning ? clock.play() : clock.pause()),
+    dispose: () => clock.cancel(),
   };
 }
 
@@ -452,12 +466,12 @@ function createFavoritesScene(recap) {
     title: t("recap.favorites.title"),
     line: plural("recap.favorites.line", recap.favorites.length),
   });
-  const { fan, prepare } = createFan(recap.favorites);
+  const { fan, ...hand } = createFan(recap.favorites);
   scene.art.append(fan);
   return {
     ...scene,
+    ...hand,
     textAt: 240,
-    prepare,
     direct: (chips, stage) => ({ formation: formHalo(chips, stage), sheet: DARK.sheet }),
   };
 }
@@ -474,12 +488,12 @@ export function createCatcherScene({ name, items }, color) {
     title: name,
     line: plural("recap.catcher.line", items.length),
   });
-  const { fan, prepare } = createFan(items);
+  const { fan, ...hand } = createFan(items);
   scene.art.append(fan);
   return {
     ...scene,
+    ...hand,
     textAt: 240,
-    prepare,
     direct: (chips, stage) => ({ formation: formRibbon(chips, stage), sheet: dye.sheet }),
   };
 }

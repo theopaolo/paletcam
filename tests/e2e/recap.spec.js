@@ -116,3 +116,37 @@ test("the year in color goes on by itself, waits for a held finger and shows a s
   });
   await expect(page.locator(".recap-scene--heap[data-playing]")).toBeVisible();
 });
+
+test("the year in color pauses with its button, and a tap on the favourites turns the page", async ({
+  page,
+}) => {
+  await page.locator(".calendar-year").click();
+  const pause = page.locator(".recap-pause");
+  const getClock = () =>
+    page.evaluate(() => {
+      const clock = document
+        .getAnimations()
+        .find(({ effect }) =>
+          /** @type {KeyframeEffect} */ (effect).target?.closest(".recap-progress"),
+        );
+      return clock?.playState ?? "none";
+    });
+  await expect.poll(getClock).toBe("running");
+  await pause.click();
+  await expect(pause).toHaveClass(/is-paused/);
+  await expect.poll(getClock).toBe("paused");
+
+  // It stays paused from one scene to the next.
+  for (let step = 0; step < 10; step += 1) {
+    if (await page.locator(".recap-scene--favorites:not([inert])").count()) {
+      break;
+    }
+    await page.keyboard.press("ArrowRight");
+  }
+  await expect(page.locator(".recap-scene--favorites[data-playing]")).toBeVisible();
+  await expect.poll(getClock).toBe("paused");
+  await page.locator(".recap-scene--favorites .recap-print").click();
+  await expect(page.locator(".recap-scene--poster[data-playing]")).toBeVisible();
+  // Nothing turns by itself on the last scene.
+  await expect(pause).toBeHidden();
+});

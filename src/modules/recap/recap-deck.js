@@ -26,7 +26,7 @@ const HOLD_MS = 350;
  * A story told by paper chips on one full-screen stage. A tap turns the page, a
  * finger dragged across plays the move between two scenes at its own pace. Left
  * alone it goes on by itself up to the last scene, and waits while a finger is
- * down.
+ * down or the pause button is on.
  * @param {object} options
  * @param {string} options.label
  * @param {import("./recap-formations.js").Chip[]} options.chips
@@ -49,7 +49,16 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
   closeButton.type = "button";
   closeButton.className = "recap-close";
   closeButton.setAttribute("aria-label", t("recap.close"));
-  dialog.append(canvas, ...scenes.map(({ element }) => element), progress, closeButton);
+  const pauseButton = document.createElement("button");
+  pauseButton.type = "button";
+  pauseButton.className = "recap-pause";
+  dialog.append(
+    canvas,
+    ...scenes.map(({ element }) => element),
+    progress,
+    pauseButton,
+    closeButton,
+  );
 
   const stage = createRecapStage(canvas, chips, { isStill });
   const controller = new AbortController();
@@ -62,6 +71,8 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
   /** Fills the mark of the current scene, and turns the page when it is full. @type {Animation | null} */
   let stay = null;
   let isFingerDown = false;
+  /** Paused with the button, until it is pressed again. */
+  let isPaused = false;
 
   /** @param {RecapScene} scene */
   function direct(scene) {
@@ -84,6 +95,24 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
     [...progress.children].forEach((mark, step) => {
       mark.classList.toggle("is-done", step < index || (step === index && !canGoOn()));
     });
+  }
+
+  function syncPauseButton() {
+    // Nothing to pause where nothing turns by itself.
+    pauseButton.hidden = !canGoOn();
+    pauseButton.classList.toggle("is-paused", isPaused);
+    pauseButton.setAttribute("aria-label", t(isPaused ? "recap.resume" : "recap.pause"));
+  }
+
+  function togglePause() {
+    if (!canGoOn()) {
+      return;
+    }
+    isPaused = !isPaused;
+    detentFeedback("count");
+    stage.setPaused(isPaused);
+    syncPauseButton();
+    syncStay();
   }
 
   /** The last scene stays, and nothing turns by itself under reduced motion. */
@@ -116,11 +145,13 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
     if (!stay || stay.playState === "finished") {
       return;
     }
-    if (isFingerDown || document.hidden || isLeaving) {
-      stay.pause();
-    } else {
+    const isRunning = !(isPaused || isFingerDown || document.hidden || isLeaving);
+    if (isRunning) {
       stay.play();
+    } else {
+      stay.pause();
     }
+    scenes[index].onRun?.(isRunning);
   }
 
   /** Brings in the words of the current scene in time with the move. */
@@ -138,7 +169,10 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
     timers = [];
     stay?.cancel();
     stay = null;
-    for (const [position, { element }] of scenes.entries()) {
+    for (const [position, { element, onRun }] of scenes.entries()) {
+      if (position !== index && !isStill) {
+        onRun?.(false);
+      }
       element.inert = position !== index;
       if (position !== index && "playing" in element.dataset) {
         delete element.dataset.playing;
@@ -159,11 +193,15 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
       scene.onEnter?.();
       beginStay();
     });
-    // A button of the scene just left may have held it.
-    if (document.activeElement !== closeButton) {
+    syncMarks();
+    syncPauseButton();
+    // A button of the scene just left may have held it, or the pause button that just hid.
+    const isOnControl =
+      document.activeElement === closeButton ||
+      (document.activeElement === pauseButton && !pauseButton.hidden);
+    if (!isOnControl) {
       dialog.focus({ preventScroll: true });
     }
-    syncMarks();
     for (const ahead of scenes.slice(0, index + PREPARE_AHEAD + 1)) {
       if (!prepared.has(ahead)) {
         prepared.add(ahead);
@@ -283,8 +321,7 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
     isFingerDown = false;
     syncStay();
     if (!drag) {
-      const isOnControl =
-        event.target instanceof Element && event.target.closest("button:not(.recap-fan)");
+      const isOnControl = event.target instanceof Element && event.target.closest("button");
       isStrayClick = held > HOLD_MS && !isOnControl;
       return;
     }
@@ -323,9 +360,6 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
         return;
       }
       if (!(event.target instanceof Element) || event.target.closest("button")) {
-        if (event.target instanceof Element && event.target.closest(".recap-fan")) {
-          restartStay();
-        }
         return;
       }
       const { clientX: x, clientY: y } = event;
@@ -350,6 +384,7 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
     { signal },
   );
   document.addEventListener("visibilitychange", syncStay, { signal });
+  pauseButton.addEventListener("click", togglePause, { signal });
   closeButton.addEventListener("click", () => void close(), { signal });
   dialog.addEventListener(
     "cancel",
@@ -367,6 +402,9 @@ export function openRecapDeck({ label, chips, scenes, origin = null }) {
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         const step = event.key === "ArrowRight" ? 1 : -1;
         turn(step, { x: step > 0 ? dialog.clientWidth : 0, y: dialog.clientHeight / 2 });
+      } else if (event.key === " " && event.target === dialog) {
+        event.preventDefault();
+        togglePause();
       }
     },
     { signal },
