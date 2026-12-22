@@ -109,11 +109,55 @@ settings-panel.is-open .settings-drawer {
   display: none;
 }
 
-.settings-login-request {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8) var(--space-16);
+.settings-section {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-8);
+  font-size: var(--font-size-md);
+  color: var(--color-text-primary);
+  line-height: 1.3;
+}
+
+.settings-section + .settings-section {
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-16);
+}
+
+.settings-section [hidden] {
+  display: none;
+}
+
+.settings-section h2 {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.settings-section p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.settings-account {
+  overflow-wrap: anywhere;
+}
+
+.settings-account .panel-form-text-input {
+  min-height: calc(var(--space-32) + var(--space-8));
+  min-width: 0;
+}
+
+.settings-account .panel-form-text-input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.settings-account .panel-form-checkbox {
+  gap: var(--space-8);
+}
+
+.settings-account .settings-login-hint.is-error {
+  color: var(--color-text-warning);
 }
 
 .settings-login-progress {
@@ -122,11 +166,11 @@ settings-panel.is-open .settings-drawer {
   overflow: hidden;
   border-radius: var(--radius-sm);
   background: var(--color-accent-dim);
-  visibility: hidden;
+  display: none;
 }
 
 .settings-login-progress.is-active {
-  visibility: visible;
+  display: block;
 }
 
 .settings-login-progress::before {
@@ -163,30 +207,20 @@ settings-panel.is-open .settings-drawer {
   display: flex;
   align-items: center;
   gap: var(--space-8);
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  line-height: 1.3;
 }
 
 .settings-login-status::before {
   content: "";
+  flex: none;
   width: var(--space-8);
   height: var(--space-8);
-  border-radius: 50%;
-  background: var(--color-text-warning);
-  opacity: 0.7;
-  flex-shrink: 0;
-}
-
-.settings-login-status.is-connected::before {
-  background: rgb(120 200 120 / 60%);
-  opacity: 1;
+  border-radius: var(--radius-pill);
+  background: var(--color-success);
 }
 
 .settings-login-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-8);
 }
 
@@ -246,46 +280,35 @@ settings-panel.is-open .settings-drawer {
   cursor: default;
 }
 
-.settings-delete-link {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  text-decoration: underline;
-  opacity: 0.5;
-  cursor: pointer;
+.settings-section .settings-action-button {
+  justify-self: stretch;
+  min-height: calc(var(--space-32) + var(--space-8));
+  gap: var(--space-8);
+  font-size: var(--font-size-md);
+  border-radius: var(--radius-md);
+}
+
+.settings-section .settings-primary {
+  background: var(--color-accent-dim);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-soft);
+}
+
+.settings-section .panel-form-danger-button {
   justify-self: start;
-  transition: opacity 0.14s var(--easing-standard);
-}
-
-.settings-delete-link:hover,
-.settings-delete-link:focus-visible {
-  opacity: 0.8;
-}
-
-.settings-delete-link:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
+  border: none;
+  margin-block: calc(-1 * var(--space-4));
+  padding-inline: 0;
+  color: var(--color-text-warning);
+  font-weight: 600;
 }
 
 @media (width <= 465px) {
   .settings-drawer-tab {
-    padding-inline: 0.25rem;
+    padding-inline: var(--space-4);
   }
 
   .settings-drawer-tabs {
     gap: unset;
-  }
-
-  .settings-login-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .settings-login-actions > * {
-    width: 100%;
   }
 }

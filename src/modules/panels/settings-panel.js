@@ -20,7 +20,9 @@ class SettingsPanel extends LitElement {
   firstUpdated() {
     this.mountControllers();
     this.unsubscribeLocaleChange = subscribeLocaleChange(() => {
-      void this.remountForLocaleChange();
+      // Lit updates the translated strings in place. Keep the active tab,
+      // pending sign-in and newly issued backup code alive across the change.
+      this.requestUpdate();
     });
   }
 
@@ -46,19 +48,7 @@ class SettingsPanel extends LitElement {
     this.cleanupDeleteAccountUi = null;
   }
 
-  async remountForLocaleChange() {
-    const generation = (this.localeRenderGeneration ?? 0) + 1;
-    this.localeRenderGeneration = generation;
-    this.cleanupControllers();
-    this.requestUpdate();
-    await this.updateComplete;
-    if (this.isConnected && this.localeRenderGeneration === generation) {
-      this.mountControllers();
-    }
-  }
-
   disconnectedCallback() {
-    this.localeRenderGeneration = (this.localeRenderGeneration ?? 0) + 1;
     this.cleanupControllers();
     this.unsubscribeLocaleChange?.();
     this.backupOperations.destroy();
@@ -126,29 +116,23 @@ class SettingsPanel extends LitElement {
             aria-labelledby="settingsTabLogin"
             data-settings-tabpanel="login"
           >
-            <div class="panel-form-field" id="communityEmailField">
-              <div class="panel-form-field-header">
-                <label class="panel-form-label" for="communityEmailInput">
-                  ${t("login.emailLabel")}
-                </label>
-              </div>
-              <input
-                class="panel-form-text-input"
-                id="communityEmailInput"
-                type="email"
-                maxlength="320"
-                autocomplete="email"
-                placeholder=${t("login.emailPlaceholder")}
-              />
-              <div class="settings-login-request">
-                <button
-                  class="settings-action-button"
-                  id="communityRequestCodeButton"
-                  type="button"
-                  aria-disabled="true"
-                >
-                  <span>${t("login.requestCode")}</span>
-                </button>
+            <section class="settings-section settings-account">
+              <h2>${t("login.sectionTitle")}</h2>
+              <p id="communityAccountState" class="settings-login-status" role="status" hidden></p>
+
+              <div class="panel-form-field" id="communityEmailField">
+                <p>${t("login.intro")}</p>
+                <label for="communityEmailInput">${t("login.emailLabel")}</label>
+                <input
+                  class="panel-form-text-input"
+                  id="communityEmailInput"
+                  type="email"
+                  maxlength="320"
+                  autocomplete="email"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder=${t("login.emailPlaceholder")}
+                />
                 <label class="panel-form-checkbox panel-form-checkbox--terms" for="communityTermsCheckbox">
                   <input
                     class="panel-form-checkbox-input"
@@ -166,65 +150,63 @@ class SettingsPanel extends LitElement {
                     >${t("login.terms.link")}</a>
                   </span>
                 </label>
+                <button
+                  class="settings-action-button settings-primary"
+                  id="communityRequestCodeButton"
+                  type="button"
+                  aria-disabled="true"
+                >
+                  ${t("login.requestCode")}
+                </button>
+              </div>
+
+              <div class="panel-form-field" id="communityCodeField" hidden>
+                <p id="communityCodeRecipient"></p>
+                <label for="communityCodeInput">${t("login.codeLabel")}</label>
+                <input
+                  class="panel-form-text-input"
+                  id="communityCodeInput"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  aria-describedby="communityCodeRecipient"
+                  maxlength="32"
+                  placeholder=${t("login.codePlaceholder")}
+                />
+                <button
+                  class="settings-action-button settings-primary"
+                  id="communityVerifyCodeButton"
+                  type="button"
+                >
+                  ${t("login.verifyCode")}
+                </button>
+                <div class="settings-login-actions">
+                  <button class="settings-action-button" id="communityResendCodeButton" type="button">
+                    ${t("login.resendCode")}
+                  </button>
+                  <button class="settings-action-button" id="communityChangeEmailButton" type="button">
+                    ${t("login.changeEmail")}
+                  </button>
+                </div>
               </div>
               <div class="settings-login-progress" id="communityAuthProgress" aria-hidden="true"></div>
-              <p class="panel-form-hint" id="communityAuthHint" hidden></p>
-            </div>
+              <p class="settings-login-hint" id="communityAuthHint" role="status" hidden></p>
 
-            <div class="panel-form-field" id="communityCodeField" hidden>
-              <div class="panel-form-field-header">
-                <label class="panel-form-label" for="communityCodeInput">
-                  ${t("login.codeLabel")}
-                </label>
-              </div>
-              <input
-                class="panel-form-text-input"
-                id="communityCodeInput"
-                type="text"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                maxlength="32"
-                placeholder=${t("login.codePlaceholder")}
-              />
-              <button
-                class="settings-action-button"
-                id="communityVerifyCodeButton"
-                type="button"
-              >
-                <span>${t("login.verifyCode")}</span>
-              </button>
-            </div>
-
-            <div class="settings-login-actions">
-              <button
-                class="settings-action-button"
-                id="communityLogoutButton"
-                type="button"
-                hidden
-              >
-                ${t("login.logout")}
-              </button>
-
-              <a
-                class="settings-action-button"
-                id="communityMyCatchesLink"
-                href="#"
-                hidden
-              >
+              <a class="settings-action-button settings-primary" id="communityMyCatchesLink" href="#" hidden>
                 ${t("login.myCatches")}
               </a>
-            </div>
-
-            <p id="communityAccountState" class="settings-login-status"></p>
-
-            <button
-              class="settings-delete-link"
-              id="communityDeleteAccountButton"
-              type="button"
-              hidden
-            >
-              ${t("login.deleteAccount")}
-            </button>
+              <button class="settings-action-button" id="communityLogoutButton" type="button" hidden>
+                ${t("login.logout")}
+              </button>
+              <button
+                class="settings-action-button panel-form-danger-button"
+                id="communityDeleteAccountButton"
+                type="button"
+                hidden
+              >
+                ${t("login.deleteAccount")}
+              </button>
+            </section>
           </div>
 
           <!-- Language Tab Panel -->
@@ -236,29 +218,33 @@ class SettingsPanel extends LitElement {
             data-settings-tabpanel="language"
             hidden
           >
-            <div
-              class="panel-form-locale-toggle"
-              id="settingsLocaleToggle"
-              role="group"
-              aria-label=${t("settings.language.label")}
-            >
-              <button
-                class="panel-form-locale-option"
-                type="button"
-                data-locale="fr"
-                aria-pressed="false"
+            <section class="settings-section">
+              <h2 id="settingsLanguageTitle">${t("settings.language.label")}</h2>
+              <p>${t("settings.language.hint")}</p>
+              <div
+                class="panel-form-locale-toggle"
+                id="settingsLocaleToggle"
+                role="group"
+                aria-labelledby="settingsLanguageTitle"
               >
-                ${t("settings.language.option.fr")}
-              </button>
-              <button
-                class="panel-form-locale-option"
-                type="button"
-                data-locale="en"
-                aria-pressed="false"
-              >
-                ${t("settings.language.option.en")}
-              </button>
-            </div>
+                ${["fr", "en"].map(
+                  (locale) => html`
+                    <button
+                      class="panel-form-locale-option"
+                      type="button"
+                      lang=${locale}
+                      data-locale=${locale}
+                      aria-pressed="false"
+                    >
+                      ${t(`settings.language.option.${locale}`)}
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M4 12l5 5L20 6" />
+                      </svg>
+                    </button>
+                  `,
+                )}
+              </div>
+            </section>
           </div>
 
           <!-- Data Tab Panel -->
@@ -270,7 +256,7 @@ class SettingsPanel extends LitElement {
             data-settings-tabpanel="data"
             hidden
           >
-            <section class="settings-data-section" id="settingsBackupSection">
+            <section class="settings-section" id="settingsBackupSection">
               <div class="settings-data-heading">
                 <h2>${t("settings.backup.title")}</h2>
                 <p class="settings-storage-status" id="settingsBackupStatus" role="status"></p>
@@ -285,7 +271,7 @@ class SettingsPanel extends LitElement {
               <div class="panel-form-field" id="settingsBackupCreateRow">
                 <p>${t("settings.backup.createHint")}</p>
                 <button
-                  class="settings-action-button settings-backup-primary"
+                  class="settings-action-button settings-primary"
                   id="settingsBackupCreateButton"
                   type="button"
                 ></button>
@@ -343,7 +329,7 @@ class SettingsPanel extends LitElement {
               </div>
             </section>
 
-            <section class="settings-data-section">
+            <section class="settings-section">
               <h2>${t("settings.data.fileTitle")}</h2>
               <p>${t("settings.data.body")}</p>
               <div class="settings-data-actions">
@@ -369,7 +355,7 @@ class SettingsPanel extends LitElement {
               <p class="settings-data-status" id="settingsDataStatus" role="status" hidden></p>
             </section>
 
-            <section class="settings-data-section">
+            <section class="settings-section">
               <h2>${t("settings.data.deviceTitle")}</h2>
               <div class="settings-storage-summary">
                 <p class="settings-storage-status" id="settingsStorageStatus" hidden></p>

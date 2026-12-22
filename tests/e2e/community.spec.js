@@ -383,3 +383,47 @@ async function readDeleteOutbox(page) {
     }
   });
 }
+
+test("keeps the sign-in step when changing language and lets you correct the email", async ({
+  page,
+}) => {
+  const recipients = [];
+  await page.route("**/api/v1/login", async (route) => {
+    if (await fulfillCorsPreflight(route)) return;
+    recipients.push(route.request().postDataJSON().email);
+    await route.fulfill({ status: 204, headers: TEST_CORS_HEADERS });
+  });
+  await page.goto("/");
+  await page.locator(".btn-open-settings").click();
+  const email = page.locator("#communityEmailInput");
+  const code = page.locator("#communityCodeInput");
+  await email.fill("first");
+  await page.locator("#communityTermsCheckbox").check({ force: true });
+  await email.press("Enter");
+  await expect(page.locator("#communityAuthHint")).toBeVisible();
+  await expect(email).toBeFocused();
+  await email.fill("first@example.com");
+  await email.press("Enter");
+  await expect(code).toBeFocused();
+  await code.fill("123");
+  await page.locator("#settingsTabLanguage").click();
+  const english = page.getByRole("button", { name: "English" });
+  await english.click();
+  await expect(english).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "App language" })).toBeVisible();
+  await page.getByRole("tab", { name: "Account" }).click();
+  await expect(code).toHaveValue("123");
+  await expect(code).toHaveAccessibleDescription(/first@example.com/);
+  await page.getByRole("button", { name: "Resend code" }).click();
+  await expect(code).toHaveValue("");
+  await page.getByRole("button", { name: "Change email" }).click();
+  await expect(email).toBeFocused();
+  await email.fill("second@example.com");
+  await email.press("Enter");
+  await expect(code).toHaveAccessibleDescription(/second@example.com/);
+  expect(recipients).toEqual(["first@example.com", "first@example.com", "second@example.com"]);
+  await page.reload();
+  await page.locator(".btn-open-settings").click();
+  await page.getByRole("tab", { name: "Language" }).click();
+  await expect(english).toHaveAttribute("aria-pressed", "true");
+});

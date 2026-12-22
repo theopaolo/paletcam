@@ -151,7 +151,7 @@ beforeAll(async () => {
     subscribeAppSettings: () => () => {},
     updateAppSettings: () => {},
   }));
-  mock.module(i18nModuleUrl, () => ({ t: (key) => key }));
+  mock.module(i18nModuleUrl, () => ({ t: (key) => key, subscribeLocaleChange: () => () => {} }));
   mock.module(paletteStorageModuleUrl, () => ({
     exportAllPalettesBlob,
     importAllPalettes,

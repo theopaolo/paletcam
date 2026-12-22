@@ -13,7 +13,7 @@ import {
   requestBackupFlush,
   subscribeBackupStatus,
 } from "./backup-service.js";
-import { t } from "./i18n.js";
+import { subscribeLocaleChange, t } from "./i18n.js";
 import { showToast } from "./modules/toast-ui.js";
 
 const ERROR_MESSAGE_KEYS = Object.freeze({
@@ -272,6 +272,7 @@ export function initBackupUi(root) {
   copyCodeButton?.addEventListener("click", handleCopyCode);
   disconnectButton?.addEventListener("click", handleDisconnect);
   deleteAccountButton?.addEventListener("click", handleDeleteAccount);
+  const unsubscribeLocale = subscribeLocaleChange(render);
   const unsubscribeStatus = subscribeBackupStatus(render);
   const unsubscribeCredentials = subscribeBackupCredentials(render);
   render();
@@ -283,6 +284,7 @@ export function initBackupUi(root) {
     copyCodeButton?.removeEventListener("click", handleCopyCode);
     disconnectButton?.removeEventListener("click", handleDisconnect);
     deleteAccountButton?.removeEventListener("click", handleDeleteAccount);
+    unsubscribeLocale();
     unsubscribeStatus();
     unsubscribeCredentials();
   };

@@ -163,39 +163,43 @@
 
 
 .panel-form-locale-toggle {
-  display: flex;
-  gap: 1px;
-  background: var(--color-border-default);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--space-control-gap);
-  overflow: hidden;
+  display: grid;
+  gap: var(--space-4);
 }
 
 .panel-form-locale-option {
-  flex: 1;
-  min-height: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--space-48);
   padding: var(--space-8) var(--space-16);
-  background: var(--color-surface-overlay);
-  border: 0;
-  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
   font: inherit;
-  font-size: var(--font-size-sm);
   font-weight: 600;
-  text-transform: uppercase;
   cursor: pointer;
-  transition: color 0.2s var(--easing-standard), background 0.14s var(--easing-standard);
 }
 
 .panel-form-locale-option:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
-  position: relative;
-  z-index: 1;
 }
 
-.panel-form-locale-option.is-active {
+.panel-form-locale-option[aria-pressed="true"] {
   background: var(--color-accent-dim);
-  color: var(--color-text-accent);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-soft);
+}
+
+.panel-form-locale-option > svg {
+  width: var(--space-16);
+  height: var(--space-16);
+}
+
+.panel-form-locale-option[aria-pressed="false"] > svg {
+  visibility: hidden;
 }
 
 .panel-form-secondary-button {
@@ -275,7 +279,7 @@
 }
 
 .panel-form-checkbox--terms .panel-form-checkbox-label {
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-md);
   font-weight: 400;
   line-height: 1.3;
   text-transform: none;

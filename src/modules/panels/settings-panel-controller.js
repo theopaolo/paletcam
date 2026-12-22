@@ -1,5 +1,5 @@
 import { getAppSettings, subscribeAppSettings, updateAppSettings } from "../../app-settings.js";
-import { t } from "../../i18n.js";
+import { subscribeLocaleChange, t } from "../../i18n.js";
 import { exportAllPalettesBlob, importAllPalettes } from "../../palette-storage.js";
 import {
   PaletteBackupSizeLimitError,
@@ -152,7 +152,6 @@ function syncLocaleToggle(dom, settings) {
   dom.localeToggle.querySelectorAll("[data-locale]").forEach((btn) => {
     const active = btn.getAttribute("data-locale") === settings.locale;
     btn.setAttribute("aria-pressed", String(active));
-    btn.classList.toggle("is-active", active);
   });
 }
 
@@ -813,6 +812,12 @@ export function mountSettingsPanel({ root, toggleButton, backupOperations = null
     }
   });
 
+  function renderStorageStatus(isProtected) {
+    dom.storageStatus.textContent = t(
+      isProtected ? "settings.data.storageProtected" : "settings.data.storageBestEffort",
+    );
+  }
+
   async function refreshStorageProtectionStatus() {
     if (!dom.storageStatus) {
       return;
@@ -824,9 +829,7 @@ export function mountSettingsPanel({ root, toggleButton, backupOperations = null
     }
 
     const isProtected = health.persisted === true;
-    dom.storageStatus.textContent = t(
-      isProtected ? "settings.data.storageProtected" : "settings.data.storageBestEffort",
-    );
+    renderStorageStatus(isProtected);
     dom.storageStatus.classList.toggle("is-protected", isProtected);
     dom.storageStatus.hidden = false;
     if (dom.storageHint) {
@@ -839,6 +842,14 @@ export function mountSettingsPanel({ root, toggleButton, backupOperations = null
   renderSettingsUi(getAppSettings());
   void refreshStorageProtectionStatus();
   const unsubscribe = subscribeAppSettings(renderSettingsUi);
+  cleanups.push(
+    subscribeLocaleChange(() => {
+      renderSettingsUi(getAppSettings());
+      if (dom.storageStatus && !dom.storageStatus.hidden) {
+        renderStorageStatus(dom.storageStatus.classList.contains("is-protected"));
+      }
+    }),
+  );
 
   return () => {
     isMounted = false;

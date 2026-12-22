@@ -71,14 +71,6 @@ function setCommunityAuthHintMessage(communityAuthHint, message, { isError = fal
   communityAuthHint.classList.toggle("is-error", isError);
 }
 
-function setCommunityCodeFieldVisible(communityCodeField, shouldShow) {
-  if (!communityCodeField) {
-    return;
-  }
-
-  communityCodeField.hidden = !shouldShow;
-}
-
 function hasAcceptedCommunityTerms(refs) {
   return Boolean(refs.communityTermsCheckbox?.checked);
 }
@@ -120,13 +112,18 @@ function setCommunityAuthBusy(refs, nextBusy) {
 
   syncRequestCodeButtonState(refs);
 
-  if (refs.communityVerifyCodeButton) {
-    refs.communityVerifyCodeButton.disabled = isCommunityAuthBusy;
+  setCommunityAuthProgress(refs, isCommunityAuthBusy);
+  for (const button of [
+    refs.communityVerifyCodeButton,
+    refs.communityResendCodeButton,
+    refs.communityChangeEmailButton,
+    refs.communityLogoutButton,
+    refs.communityTermsCheckbox,
+  ]) {
+    if (button) button.disabled = isCommunityAuthBusy;
   }
 
-  if (refs.communityLogoutButton) {
-    refs.communityLogoutButton.disabled = isCommunityAuthBusy;
-  }
+  refs.communityEmailInput.readOnly = isCommunityAuthBusy;
 }
 
 function syncCommunitySessionUi(refs, session = getCurrentCommunitySession()) {
@@ -145,19 +142,24 @@ function syncCommunitySessionUi(refs, session = getCurrentCommunitySession()) {
     if (refs.communityCodeInput) {
       refs.communityCodeInput.value = "";
     }
-    setCommunityCodeFieldVisible(refs.communityCodeField, false);
     setCommunityAuthHintMessage(refs.communityAuthHint, "");
     refs.communityAccountState.textContent = sessionEmail
       ? t("login.status.connectedWithEmail", { email: sessionEmail })
       : t("login.status.connected");
-    refs.communityAccountState.classList.add("is-connected");
   } else {
-    refs.communityAccountState.textContent = t("login.status.disconnected");
-    refs.communityAccountState.classList.remove("is-connected");
+    refs.communityAccountState.textContent = "";
   }
-
+  refs.communityAccountState.hidden = !isConnected;
   if (refs.communityEmailField) {
-    refs.communityEmailField.hidden = isConnected;
+    refs.communityEmailField.hidden = isConnected || Boolean(pendingCommunityEmail);
+  }
+  if (refs.communityCodeField) {
+    refs.communityCodeField.hidden = !pendingCommunityEmail;
+  }
+  if (refs.communityCodeRecipient) {
+    refs.communityCodeRecipient.textContent = pendingCommunityEmail
+      ? t("login.hint.codeSent", { email: pendingCommunityEmail })
+      : "";
   }
 
   if (refs.communityLogoutButton) {
@@ -180,19 +182,23 @@ async function requestCommunityCode(refs) {
 
   if (!hasAcceptedCommunityTerms(refs)) {
     drawAttentionToCommunityTerms(refs);
+    refs.communityTermsCheckbox?.focus();
     return;
   }
 
-  const rawEmail = refs.communityEmailInput?.value?.trim() || pendingCommunityEmail;
-  if (!rawEmail) {
-    setCommunityAuthHintMessage(refs.communityAuthHint, t("login.hint.enterEmail"), {
-      isError: true,
-    });
+  const rawEmail = pendingCommunityEmail || refs.communityEmailInput?.value?.trim();
+  if (!rawEmail || refs.communityEmailInput.validity.typeMismatch) {
+    setCommunityAuthHintMessage(
+      refs.communityAuthHint,
+      t(rawEmail ? "login.hint.invalidEmail" : "login.hint.enterEmail"),
+      { isError: true },
+    );
+    refs.communityEmailInput.focus();
     return;
   }
 
   setCommunityAuthBusy(refs, true);
-  setCommunityAuthProgress(refs, true);
+  setCommunityAuthHintMessage(refs.communityAuthHint, "");
 
   try {
     pendingCommunityEmail = await sendCommunityLoginOtp(rawEmail, { signal: refs.requestSignal });
@@ -200,9 +206,9 @@ async function requestCommunityCode(refs) {
       refs.communityEmailInput.value = pendingCommunityEmail;
     }
 
-    setCommunityCodeFieldVisible(refs.communityCodeField, true);
-    setCommunityAuthHintMessage(refs.communityAuthHint, "");
-    refs.communityCodeInput?.focus();
+    refs.communityCodeInput.value = "";
+    syncCommunitySessionUi(refs);
+    refs.communityCodeInput.focus();
     showToast(t("login.toast.codeSent"), {
       duration: 1400,
     });
@@ -224,7 +230,6 @@ async function requestCommunityCode(refs) {
       details: formatErrorDetails(error),
     });
   } finally {
-    setCommunityAuthProgress(refs, false);
     setCommunityAuthBusy(refs, false);
   }
 }
@@ -234,7 +239,7 @@ async function verifyCommunityCode(refs) {
     return;
   }
 
-  const rawEmail = refs.communityEmailInput?.value?.trim() || pendingCommunityEmail;
+  const rawEmail = pendingCommunityEmail;
   const code = refs.communityCodeInput?.value?.trim() || "";
 
   if (!rawEmail) {
@@ -252,6 +257,7 @@ async function verifyCommunityCode(refs) {
   }
 
   setCommunityAuthBusy(refs, true);
+  setCommunityAuthHintMessage(refs.communityAuthHint, "");
 
   try {
     await verifyCommunityLoginOtp({
@@ -262,11 +268,11 @@ async function verifyCommunityCode(refs) {
     if (refs.communityCodeInput) {
       refs.communityCodeInput.value = "";
     }
-    setCommunityAuthHintMessage(refs.communityAuthHint, t("login.hint.success"));
     showToast(t("login.toast.connected"), {
       duration: 1400,
     });
     syncCommunitySessionUi(refs);
+    refs.communityMyCatchesLink?.focus();
   } catch (error) {
     if (error?.code === "REQUEST_CANCELLED") return;
     clientLog("Failed to verify login code.", {
@@ -295,7 +301,6 @@ function disconnectCommunityAccount(refs) {
   if (refs.communityCodeInput) {
     refs.communityCodeInput.value = "";
   }
-  setCommunityCodeFieldVisible(refs.communityCodeField, false);
   setCommunityAuthHintMessage(
     refs.communityAuthHint,
     t(durableLogoutComplete ? "login.hint.loggedOut" : "login.hint.logoutStorageFailed"),
@@ -361,6 +366,9 @@ export function initLoginUi(root = globalThis.document) {
     communityAuthHint,
     communityAuthProgress,
     communityCodeField,
+    communityCodeRecipient: queryById("communityCodeRecipient"),
+    communityResendCodeButton: queryById("communityResendCodeButton"),
+    communityChangeEmailButton: queryById("communityChangeEmailButton"),
     communityCodeInput,
     communityVerifyCodeButton,
     communityLogoutButton,
@@ -370,6 +378,7 @@ export function initLoginUi(root = globalThis.document) {
   };
 
   const unsubscribeLocale = subscribeLocaleChange(() => {
+    setCommunityAuthHintMessage(communityAuthHint, "");
     syncCommunitySessionUi(refs);
   });
 
@@ -393,10 +402,20 @@ export function initLoginUi(root = globalThis.document) {
     { signal: lifecycleController.signal },
   );
 
-  communityRequestCodeButton.addEventListener(
+  for (const button of [communityRequestCodeButton, refs.communityResendCodeButton]) {
+    button?.addEventListener("click", () => void requestCommunityCode(refs), {
+      signal: lifecycleController.signal,
+    });
+  }
+
+  refs.communityChangeEmailButton?.addEventListener(
     "click",
     () => {
-      void requestCommunityCode(refs);
+      pendingCommunityEmail = "";
+      communityCodeInput.value = "";
+      setCommunityAuthHintMessage(communityAuthHint, "");
+      syncCommunitySessionUi(refs);
+      communityEmailInput.focus();
     },
     { signal: lifecycleController.signal },
   );
@@ -413,6 +432,7 @@ export function initLoginUi(root = globalThis.document) {
     "click",
     () => {
       disconnectCommunityAccount(refs);
+      communityEmailInput.focus();
     },
     { signal: lifecycleController.signal },
   );
