@@ -62,6 +62,7 @@ function loadVersoTools() {
       .then(([colorNames, paletteVerso]) => ({
         getColorNames: colorNames.getColorNames,
         createPaletteVersoElement: paletteVerso.createPaletteVersoElement,
+        createVersoNote: paletteVerso.createVersoNote,
       }))
       .catch((error) => {
         versoToolsPromise = null;
@@ -461,17 +462,29 @@ function canWriteNote() {
   return typeof activeSession?.onSaveNote === "function";
 }
 
+/* The slip leaves the card while it is written on: hidden in place, so the
+   sheet reads as that same slip lifted closer. */
 function editSlideNote(slideState) {
   const session = activeSession;
+  const { versoFace } = slideState;
   const palette = session.palettes[slideState.index];
-  openNoteEditor(palette.note ?? "", async (text) => {
-    const isSaved = await session.onSaveNote(palette, text);
-    if (isSaved && slideState.versoBuildState !== "disposed") {
-      slideState.versoBuildState = "idle";
-      void buildSlideVerso(slideState);
-    }
-    return isSaved;
+  const getSlip = () => versoFace.querySelector(".palette-verso-note");
+  const didOpen = openNoteEditor({
+    palette,
+    photoSource: slideState.loadState === "loaded" ? slideState.image.src : "",
+    getSlip,
+    onSave: async (text) => {
+      const isSaved = await session.onSaveNote(palette, text);
+      if (isSaved) {
+        const { createVersoNote } = await loadVersoTools();
+        slideState.versoNote = palette.note;
+        getSlip()?.replaceWith(createVersoNote(palette, t("viewer.note.placeholder")));
+      }
+      return isSaved;
+    },
+    onClosed: () => versoFace.classList.remove("is-lifted"),
   });
+  versoFace.classList.toggle("is-lifted", didOpen);
 }
 
 /* Restart the dip that pulls the card back while it turns; dropping the class

@@ -2,6 +2,8 @@ import { getIntlLocale, getLocale } from "../../i18n.js";
 import { toRgbCss } from "../color-format.js";
 import { relativeLuminance } from "../color-space-oklch.js";
 import { groupPalettesByDay } from "./grouping.js";
+import { isPaletteFavorite } from "./collection-filter.js";
+import { createPhotoCutout } from "./palette-card.js";
 import { createSameColorMatcher, getPaletteKeyColor } from "./spectrum.js";
 
 /** More stripes than this and a day reads as noise at the calendar's cell size. */
@@ -45,40 +47,49 @@ function sortLightToDark(colors) {
   );
 }
 
-/** @param {RgbColor[]} colors */
-function toStripes(colors) {
+/** Gradient stops only: the zoom decides in CSS which way the stripes run. */
+function toStripeStops(colors) {
   const stops = colors.map(
     (color, index) =>
       `${toRgbCss(color)} ${(index / colors.length) * 100}% ${((index + 1) / colors.length) * 100}%`,
   );
-  return `linear-gradient(${stops.join(", ")})`;
+  return stops.join(", ");
 }
 
-function createDayCell(dayGroup, date, onOpenDay) {
+function createDayCell(dayGroup, date, { onOpenDay, scrollRoot }) {
   const colors = pickDayColors(dayGroup.palettes);
   const cell = document.createElement("button");
   cell.type = "button";
   cell.className = "calendar-day";
-  cell.textContent = String(date.getDate());
+  const number = document.createElement("span");
+  number.className = "calendar-day-number";
+  number.textContent = String(date.getDate());
+  const stripes = document.createElement("span");
+  stripes.className = "calendar-day-colors";
+  stripes.style.setProperty("--day-stops", toStripeStops(colors));
+  const photo = createPhotoCutout({
+    card: cell,
+    trigger: cell,
+    // The day's favourite speaks for it, else its latest catch.
+    palette: dayGroup.palettes.find(isPaletteFavorite) ?? dayGroup.palettes[0],
+    scrollRoot,
+    onOpenViewer: () => onOpenDay(dayGroup.key, cell),
+  });
+  cell.append(photo, stripes, number);
   cell.setAttribute(
     "aria-label",
     `${new Intl.DateTimeFormat(getIntlLocale(), { dateStyle: "long" }).format(date)} · ${dayGroup.paletteCount}`,
   );
-  cell.style.backgroundImage = toStripes(colors);
-  // The number sits on the top stripe, the lightest one.
-  const [top] = colors;
-  cell.classList.toggle("is-light", relativeLuminance(top.r, top.g, top.b) > 0.179);
-  cell.addEventListener("click", () => onOpenDay(dayGroup.key, cell));
   return cell;
 }
 
 /**
- * One month of the calendar: a square per day, painted with the colors caught
- * that day. Days without a catch keep their place and stay empty.
+ * One month of the calendar: a small print per day, a photo over the colors
+ * caught that day. From two months per row only the colors are left. Days without a catch keep their place and stay empty.
  * @param {DayGroup} monthGroup
- * @param {{onOpenDay: (dayKey: string, cell: HTMLElement) => void}} options
+ * @param {{onOpenDay: (dayKey: string, cell: HTMLElement) => void, scrollRoot: Element | null}} options
  */
-export function createCalendarMonth(monthGroup, { onOpenDay }) {
+export function createCalendarMonth(monthGroup, options) {
   const [year, month] = monthGroup.key.split("-").map(Number);
   const firstWeekday = getLocale() === "en" ? 0 : 1;
   const leadingDays = (new Date(year, month - 1, 1).getDay() - firstWeekday + 7) % 7;
@@ -117,7 +128,7 @@ export function createCalendarMonth(monthGroup, { onOpenDay }) {
     const dayGroup = dayGroups.get(day);
     let cell;
     if (dayGroup) {
-      cell = createDayCell(dayGroup, new Date(year, month - 1, day), onOpenDay);
+      cell = createDayCell(dayGroup, new Date(year, month - 1, day), options);
     } else {
       cell = document.createElement("span");
       cell.className = "calendar-day";

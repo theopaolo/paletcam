@@ -1,6 +1,6 @@
-import { getIntlLocale } from "../../i18n.js";
 import { toColorNameHex } from "../color-name-api.js";
 import { toRgbCss } from "../color-format.js";
+import { applyNotePaper, formatNoteDate, getNotePaper } from "./note-paper.js";
 import { embedPaletteMetadata } from "./palette-image-metadata.js";
 
 /**
@@ -216,31 +216,37 @@ function createStripesFace(versoData) {
   return fragment;
 }
 
-/** "14 septembre 2026", signed under a note. */
-function formatNoteDate(timestamp) {
-  const date = new Date(timestamp);
-  return Number.isNaN(date.getTime())
-    ? ""
-    : new Intl.DateTimeFormat(getIntlLocale(), { dateStyle: "long" }).format(date);
-}
+const PENCIL_MARKUP = `
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 20l1-4.5L16.2 4.3a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19 4 20Z"></path>
+    <path d="m14.2 6.3 3.5 3.5"></path>
+  </svg>
+`;
 
-/** The foot of the card: the note and its date, or an invitation to write one. */
-function createVersoNote(palette, notePrompt) {
-  const foot = document.createElement("div");
-  foot.className = "palette-verso-note";
+/**
+ * The slip of paper at the foot of the card: the note and its date, or an
+ * invitation to write one.
+ * @param {Palette} palette
+ * @param {string} notePrompt
+ */
+export function createVersoNote(palette, notePrompt) {
+  const slip = document.createElement("div");
+  slip.className = "palette-verso-note";
+  applyNotePaper(slip, palette);
 
   const text = document.createElement("p");
   text.textContent = palette.note || notePrompt;
-  foot.appendChild(text);
 
   if (palette.note) {
     const date = document.createElement("time");
     date.textContent = formatNoteDate(palette.timestamp);
-    foot.appendChild(date);
+    slip.append(text, date);
   } else {
-    foot.classList.add("is-empty");
+    slip.classList.add("is-empty");
+    slip.innerHTML = PENCIL_MARKUP;
+    slip.append(text);
   }
-  return foot;
+  return slip;
 }
 
 /**
@@ -445,7 +451,7 @@ export function wrapNoteLines(text, maxWidth, measure) {
   return lines;
 }
 
-/* Mirrors .palette-verso-note: a hairline, the note, its date.
+/* Mirrors .palette-verso-note: a slip of dyed paper, the note, its date.
    @returns the height the note takes at the foot of the card */
 function drawNoteExport(context, palette) {
   const s = EXPORT_SCALE;
@@ -463,23 +469,25 @@ function drawNoteExport(context, palette) {
   const height = paddingY * 2 + lines.length * noteLineHeight + gap + dateSize;
   const top = EXPORT_HEIGHT - height;
 
-  context.fillStyle = VERSO_HAIRLINE;
-  context.fillRect(paddingX, top, width, 1 * s);
+  const { paper, ink } = getNotePaper(palette);
+  context.fillStyle = paper;
+  context.fillRect(0, top, EXPORT_WIDTH, height);
 
-  context.fillStyle = VERSO_INK;
+  context.fillStyle = ink;
   const firstBaseline =
     top + paddingY + (noteLineHeight - noteSize) / 2 + noteSize * NAME_BASELINE_RATIO;
   lines.forEach((line, index) => {
     context.fillText(line, paddingX, firstBaseline + index * noteLineHeight);
   });
 
-  context.fillStyle = VERSO_MUTED;
+  context.globalAlpha = 0.7;
   context.font = `400 ${dateSize}px SNPro, sans-serif`;
   context.fillText(
     formatNoteDate(palette.timestamp),
     paddingX,
     EXPORT_HEIGHT - paddingY - dateSize * (1 - NAME_BASELINE_RATIO),
   );
+  context.globalAlpha = 1;
   return height;
 }
 

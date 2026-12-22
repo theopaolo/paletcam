@@ -205,6 +205,7 @@ export function createGalleryPresenter({
     wall.className = "collection-calendar";
     const railEntries = groupPalettesByMonth(palettes).flatMap((monthGroup) => {
       const month = createCalendarMonth(monthGroup, {
+        scrollRoot: getBodyScrollRoot(),
         onOpenDay: (dayKey, cell) => {
           if (getColumns() === COLLECTION_COLUMN_RANGES.calendar.min) {
             onOpenDay?.(dayKey, cell);
@@ -238,6 +239,7 @@ export function createGalleryPresenter({
     activeDayVirtualizer?.destroy();
     activeDayVirtualizer = null;
     renderedDays = [];
+    grid.querySelectorAll("button.calendar-day").forEach(disposePaletteCard);
   }
 
   /**

@@ -145,6 +145,7 @@ const en = {
   "viewer.previewAlt": "Capture preview",
   "viewer.flipAria": "Flip the capture to see the palette details",
   "viewer.note.placeholder": "Write a note",
+  "viewer.note.question": "Where were you, and with whom?",
   "viewer.note.label": "Note on the back of the capture",
   "viewer.note.done": "Done",
   "viewer.previewUnavailable": "Preview unavailable",

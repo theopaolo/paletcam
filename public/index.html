@@ -561,27 +561,45 @@
       </div>
     </shared-panel>
 
-    <!-- The back of a catch, up close, to write on. note-editor.js saves on
-         every way out. -->
+    <!-- The slip on the back of a catch, lifted to write on. note-editor.js
+         dyes it, moves it and saves on every way out. -->
     <dialog
-      class="catch-note-dialog"
+      class="note-sheet"
       id="catchNoteDialog"
       aria-label="Note au dos de la capture"
       data-i18n-aria-label="viewer.note.label"
     >
-      <form method="dialog">
+      <form class="note-sheet-paper" id="catchNotePaper" method="dialog">
+        <p class="note-sheet-heading">
+          <strong id="catchNoteDate"></strong>
+          <span id="catchNoteTime"></span>
+        </p>
         <textarea
+          class="note-sheet-input"
           id="catchNoteInput"
-          rows="5"
+          rows="3"
           maxlength="160"
           enterkeyhint="done"
-          placeholder="Écrire une note"
+          placeholder="Où étiez-vous, avec qui ?"
           aria-label="Note au dos de la capture"
-          data-i18n-placeholder="viewer.note.placeholder"
+          data-i18n-placeholder="viewer.note.question"
           data-i18n-aria-label="viewer.note.label"
         ></textarea>
-        <button type="submit" data-i18n="viewer.note.done">Terminé</button>
+        <div class="note-sheet-foot">
+          <span class="note-sheet-ink" id="catchNoteInk" aria-hidden="true"></span>
+          <button
+            class="note-sheet-done"
+            type="submit"
+            aria-label="Terminé"
+            data-i18n-aria-label="viewer.note.done"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"></path>
+            </svg>
+          </button>
+        </div>
       </form>
+      <img class="note-sheet-print" id="catchNotePrint" alt="" hidden />
     </dialog>
 
     <!-- Community Gallery Panel: the public catches, drawn like the collection.

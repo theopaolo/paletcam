@@ -577,6 +577,61 @@ function applyPolaroidPhotoCrop(image) {
 }
 
 /**
+ * The photo alone, as a tile that loads once it nears the view. `card` owns the
+ * load: `disposePaletteCard(card)` stops it.
+ * @param {object} config
+ * @param {HTMLElement} config.card
+ * @param {HTMLButtonElement} config.trigger
+ * @param {Palette} config.palette
+ * @param {(paletteId: number, trigger: HTMLButtonElement) => void | Promise<void>} [config.onOpenViewer]
+ * @param {Element | null} [config.scrollRoot]
+ * @param {PalettePreviewSource} [config.previewSource]
+ */
+export function createPhotoCutout({
+  card,
+  trigger,
+  palette,
+  onOpenViewer,
+  scrollRoot = null,
+  previewSource = {},
+}) {
+  const mediaTile = document.createElement("div");
+  mediaTile.className = "palette-swatch-media";
+  mediaTile.setAttribute("aria-hidden", "true");
+
+  const previewImage = document.createElement("img");
+  previewImage.className = "palette-card-image";
+  previewImage.alt = t("viewer.previewAlt");
+  previewImage.decoding = "async";
+  previewImage.hidden = true;
+  previewImage.addEventListener("load", () => applyPolaroidPhotoCrop(previewImage));
+
+  const previewLoader = document.createElement("div");
+  previewLoader.className = "palette-card-loader";
+  previewLoader.setAttribute("aria-hidden", "true");
+
+  mediaTile.append(previewImage, previewLoader);
+
+  const dispose = bindLazyPreviewLoad({
+    card,
+    palette,
+    trigger,
+    previewImage,
+    previewLoader,
+    scrollRoot,
+    getAsset: () => (previewSource.getAsset ?? getPaletteGalleryPreviewAsset)(palette),
+    getCachedAsset: previewSource.getCachedAsset,
+    refreshAsset: previewSource.refreshAsset,
+    onOpenViewer,
+    paletteId: palette.id,
+    observeTarget: mediaTile,
+    rootMargin: SWATCH_PREVIEW_OBSERVER_ROOT_MARGIN,
+  });
+  paletteCardDisposers.set(card, dispose);
+  return mediaTile;
+}
+
+/**
  * Palette-first cards keep the photo as a small cutout: the swatch mosaic tile,
  * the band's tab and the ring's lens. `assemble` fills the trigger around it.
  * @param {object} config
@@ -605,43 +660,18 @@ function createPhotoCutoutCard({
   trigger.className = "palette-card-trigger";
   trigger.setAttribute("aria-label", t("viewer.openCapture"));
 
-  const mediaTile = document.createElement("div");
-  mediaTile.className = "palette-swatch-media";
-  mediaTile.setAttribute("aria-hidden", "true");
-
-  const previewImage = document.createElement("img");
-  previewImage.className = "palette-card-image";
-  previewImage.alt = t("viewer.previewAlt");
-  previewImage.decoding = "async";
-  previewImage.hidden = true;
-  previewImage.addEventListener("load", () => applyPolaroidPhotoCrop(previewImage));
-
-  const previewLoader = document.createElement("div");
-  previewLoader.className = "palette-card-loader";
-  previewLoader.setAttribute("aria-hidden", "true");
-
-  mediaTile.append(previewImage, previewLoader);
+  const mediaTile = createPhotoCutout({
+    card,
+    trigger,
+    palette,
+    onOpenViewer,
+    scrollRoot,
+    previewSource,
+  });
   assemble(trigger, mediaTile);
 
   // Too small for the publication badge or the RAL chip; the viewer shows both.
   card.append(trigger, createSelectionIndicator());
-
-  const dispose = bindLazyPreviewLoad({
-    card,
-    palette,
-    trigger,
-    previewImage,
-    previewLoader,
-    scrollRoot,
-    getAsset: () => (previewSource.getAsset ?? getPaletteGalleryPreviewAsset)(palette),
-    getCachedAsset: previewSource.getCachedAsset,
-    refreshAsset: previewSource.refreshAsset,
-    onOpenViewer,
-    paletteId: palette.id,
-    observeTarget: mediaTile,
-    rootMargin: SWATCH_PREVIEW_OBSERVER_ROOT_MARGIN,
-  });
-  paletteCardDisposers.set(card, dispose);
 
   return card;
 }

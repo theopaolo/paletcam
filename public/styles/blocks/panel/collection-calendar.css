@@ -39,10 +39,10 @@
   text-align: center;
 }
 
+/* The shape of a small polaroid: a square photo, its colors underneath. */
 .calendar-day {
-  aspect-ratio: 1;
-  display: grid;
-  place-items: start;
+  position: relative;
+  aspect-ratio: 3 / 4;
   margin: 0;
   padding: var(--space-4);
   border: none;
@@ -61,20 +61,42 @@ span.calendar-day {
 
 button.calendar-day {
   appearance: none;
-  color: var(--color-text-primary);
-  font-weight: 600;
+  display: grid;
+  grid-template-rows: 3fr 1fr;
+  padding: 0;
+  overflow: hidden;
   cursor: pointer;
-}
-
-button.calendar-day.is-light {
-  color: var(--color-surface-ink);
+  transition: scale var(--duration-settle) var(--easing-spring);
 }
 
 button.calendar-day:active {
-  scale: 0.94;
+  scale: 0.92;
 }
 
-/* Two or three months per row: the numbers no longer fit, the colors remain. */
+.calendar-day .palette-swatch-media {
+  aspect-ratio: auto;
+}
+
+.calendar-day .palette-card-loader {
+  display: none;
+}
+
+.calendar-day-colors {
+  background: linear-gradient(to right, var(--day-stops));
+}
+
+.calendar-day-number {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-8);
+  background: linear-gradient(rgb(0 0 0 / 50%), transparent);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  text-align: left;
+}
+
+/* Two or three months per row: photos and numbers no longer fit, the colors
+   take the whole day and run light to dark, top to bottom. */
 .collection-grid:not([data-columns="1"]) .calendar-month {
   cursor: pointer;
 }
@@ -83,7 +105,8 @@ button.calendar-day:active {
   font-size: var(--font-size-sm);
 }
 
-.collection-grid:not([data-columns="1"]) :is(.calendar-month-count, .calendar-weekday) {
+.collection-grid:not([data-columns="1"])
+  :is(.calendar-month-count, .calendar-weekday, .calendar-day-number, .palette-swatch-media) {
   display: none;
 }
 
@@ -92,8 +115,14 @@ button.calendar-day:active {
 }
 
 .collection-grid:not([data-columns="1"]) .calendar-day {
+  aspect-ratio: 1;
+  grid-template-rows: 1fr;
   padding: 0;
   font-size: 0;
+}
+
+.collection-grid:not([data-columns="1"]) .calendar-day-colors {
+  background: linear-gradient(var(--day-stops));
 }
 
 .collection-grid:not([data-columns="1"]) span.calendar-day {

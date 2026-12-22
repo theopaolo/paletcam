@@ -748,10 +748,6 @@ async function handleSaveNote(palette, text) {
     return true;
   } catch (error) {
     reportAppError(error, { logMessage: "Failed to save palette note." });
-    showToast(
-      t("collection.note.failed"),
-      createErrorToastOptions(error, { variant: "error", duration: 2500 }),
-    );
     return false;
   }
 }

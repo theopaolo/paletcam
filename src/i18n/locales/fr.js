@@ -148,6 +148,7 @@ const fr = {
   "viewer.previewAlt": "Aperçu de capture",
   "viewer.flipAria": "Retourner la capture pour voir le détail de la palette",
   "viewer.note.placeholder": "Écrire une note",
+  "viewer.note.question": "Où étiez-vous, avec qui ?",
   "viewer.note.label": "Note au dos de la capture",
   "viewer.note.done": "Terminé",
   "viewer.previewUnavailable": "Aperçu indisponible",
