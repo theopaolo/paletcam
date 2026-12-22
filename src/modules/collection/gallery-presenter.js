@@ -7,7 +7,7 @@ import {
 import { t } from "../../i18n.js";
 import { toRgbCss } from "../color-format.js";
 import { boundaryFeedback, detentFeedback, unlockUiFeedback } from "../ui-feedback.js";
-import { createCalendarMonth } from "./calendar.js";
+import { createCalendarMonth, createCalendarYear } from "./calendar.js";
 import { createCollectionRail } from "./collection-rail.js";
 import { createDayContentVirtualizer } from "./day-virtualizer.js";
 import { getPaletteDayKey, groupPalettesByDay, groupPalettesByMonth } from "./grouping.js";
@@ -20,6 +20,7 @@ import {
   disposePaletteCard,
 } from "./palette-card.js";
 import { createDayGroup as renderDayGroup } from "./render-groups.js";
+import { getPalettesOf, MIN_YEAR_CATCHES } from "../recap/recap-stats.js";
 import { getPaletteKeyColor, orderPalettesBySpectrum } from "./spectrum.js";
 
 /** Palette-first views group by month: a day with one catch is not worth a header there. */
@@ -59,6 +60,7 @@ function createZoomDots(mode) {
  * @property {() => string} getEmptyMessage
  * @property {() => object} getCardOptions Per-gallery card options: the viewer opener, the picture source.
  * @property {(dayKey: string, cell: HTMLElement) => void} [onOpenDay] A tap on a day of the calendar view.
+ * @property {(period: string, origin: HTMLElement) => void} [onOpenRecap] A tap on a month's poster or on a year.
  * @property {(card: HTMLElement) => void} [onCardMount]
  * @property {() => void} [syncChrome] Redraws the title, tally and chips around the grid.
  * @property {(state: { isEmpty: boolean }) => void} [afterRender]
@@ -83,6 +85,7 @@ export function createGalleryPresenter({
   getEmptyMessage,
   getCardOptions,
   onOpenDay,
+  onOpenRecap,
   onCardMount,
   syncChrome,
   afterRender,
@@ -203,12 +206,28 @@ export function createGalleryPresenter({
   function renderCalendar(palettes) {
     const wall = document.createElement("div");
     wall.className = "collection-calendar";
+    let currentYear = "";
     const railEntries = groupPalettesByMonth(palettes).flatMap((monthGroup) => {
+      const year = monthGroup.key.slice(0, 4);
+      if (year !== currentYear) {
+        currentYear = year;
+        const caught = getPalettesOf(palettes, year);
+        if (caught.length >= MIN_YEAR_CATCHES) {
+          wall.appendChild(
+            createCalendarYear(year, caught, (period, origin) => onOpenRecap?.(period, origin)),
+          );
+        }
+      }
       const month = createCalendarMonth(monthGroup, {
         scrollRoot: getBodyScrollRoot(),
         onOpenDay: (dayKey, cell) => {
           if (getColumns() === COLLECTION_COLUMN_RANGES.calendar.min) {
             onOpenDay?.(dayKey, cell);
+          }
+        },
+        onOpenRecap: (period, origin) => {
+          if (getColumns() === COLLECTION_COLUMN_RANGES.calendar.min) {
+            onOpenRecap?.(period, origin);
           }
         },
       });

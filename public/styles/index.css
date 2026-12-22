@@ -12,6 +12,7 @@
 @import url("blocks/tune-tray.css");
 @import url("blocks/sliders.css");
 @import url("blocks/panel/index.css");
+@import url("blocks/recap.css");
 @import url("blocks/toast.css");
 @import url("blocks/zoom-controls.css");
 @import url("exceptions/modes.css");

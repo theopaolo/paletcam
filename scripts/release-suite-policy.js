@@ -76,6 +76,8 @@ const E2E_TITLES = Object.freeze([
   "tests/e2e/palette-persistence.spec.js::startup maintenance atomically freezes legacy render settings",
   "tests/e2e/palette-persistence.spec.js::upgrades a real version 1 database and separates its master photo",
   "tests/e2e/palette-persistence.spec.js::upgrades a real version 2 database and separates its master photo",
+  "tests/e2e/recap.spec.js::a month of the calendar opens its poster and closes back on the calendar",
+  "tests/e2e/recap.spec.js::the year in color tells its figures and ends on its poster",
   "tests/e2e/storage-v4-migration.spec.js::upgrades a same-origin version 3 database through the current asset schema",
 ]);
 

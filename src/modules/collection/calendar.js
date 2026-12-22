@@ -1,16 +1,19 @@
-import { getIntlLocale, getLocale } from "../../i18n.js";
+import { getIntlLocale, getLocale, t } from "../../i18n.js";
 import { toRgbCss } from "../color-format.js";
 import { relativeLuminance } from "../color-space-oklch.js";
 import { groupPalettesByDay } from "./grouping.js";
 import { isPaletteFavorite } from "./collection-filter.js";
 import { createPhotoCutout } from "./palette-card.js";
-import { createSameColorMatcher, getPaletteKeyColor } from "./spectrum.js";
+import { createSameColorMatcher, getPaletteKeyColor, orderPalettesBySpectrum } from "./spectrum.js";
 
 /** More stripes than this and a day reads as noise at the calendar's cell size. */
 const MAX_DAY_COLORS = 6;
 
 /** Sheets behind a day's print. A day with more catches than that looks full anyway. */
 const MAX_DAY_SHEETS = 3;
+
+/** Thinner stripes than this blur in the figures of a year. */
+const MAX_YEAR_COLORS = 32;
 
 /**
  * The colors a day is painted with, light to dark. Every catch gives its
@@ -120,10 +123,40 @@ function createDayCell(dayGroup, date, { onOpenDay, scrollRoot }) {
 }
 
 /**
+ * The way into the year in color, above its latest month: the year in figures
+ * cut out of its colors.
+ * @param {string} year
+ * @param {Palette[]} palettes The catches of that year.
+ * @param {(period: string, origin: HTMLElement) => void} onOpenRecap
+ */
+export function createCalendarYear(year, palettes, onOpenRecap) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "calendar-year";
+  const figures = document.createElement("strong");
+  figures.textContent = year;
+  const colors = orderPalettesBySpectrum(palettes).map(({ color }) => color);
+  const step = Math.max(1, colors.length / MAX_YEAR_COLORS);
+  figures.style.setProperty(
+    "--stops",
+    toStripeStops(colors.filter((_, index) => Math.floor(index % step) === 0)),
+  );
+  const label = document.createElement("span");
+  label.textContent = t("recap.year.title");
+  button.append(figures, label);
+  button.addEventListener("click", () => onOpenRecap(year, button));
+  return button;
+}
+
+/**
  * One month of the calendar: a pile of prints per day. From two months per row
  * only the colors caught that day are left. Days without a catch keep their place and stay empty.
  * @param {DayGroup} monthGroup
- * @param {{onOpenDay: (dayKey: string, cell: HTMLElement) => void, scrollRoot: Element | null}} options
+ * @param {{
+ *   onOpenDay: (dayKey: string, cell: HTMLElement) => void,
+ *   onOpenRecap: (period: string, origin: HTMLElement) => void,
+ *   scrollRoot: Element | null,
+ * }} options
  */
 export function createCalendarMonth(monthGroup, options) {
   const [year, month] = monthGroup.key.split("-").map(Number);
@@ -142,12 +175,24 @@ export function createCalendarMonth(monthGroup, options) {
 
   const header = document.createElement("h3");
   header.className = "calendar-month-header";
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "calendar-month-open";
+  open.setAttribute("aria-label", t("recap.month.openAria", { month: monthGroup.title }));
   const title = document.createElement("span");
   title.textContent = monthGroup.title;
   const count = document.createElement("span");
   count.className = "calendar-month-count";
   count.textContent = String(monthGroup.paletteCount);
-  header.append(title, count);
+  const poster = document.createElement("span");
+  poster.className = "calendar-month-poster";
+  poster.style.setProperty(
+    "--stops",
+    toStripeStops(orderPalettesBySpectrum(monthGroup.palettes).map(({ color }) => color)),
+  );
+  open.append(title, count, poster);
+  open.addEventListener("click", () => options.onOpenRecap(monthGroup.key, poster));
+  header.append(open);
 
   const weekdayFormat = new Intl.DateTimeFormat(getIntlLocale(), { weekday: "narrow" });
   const days = document.createElement("div");

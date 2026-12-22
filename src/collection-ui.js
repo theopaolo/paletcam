@@ -64,6 +64,7 @@ import {
   downloadBlob,
   exportPalettePolaroidImage,
   exportPalettePolaroidImages,
+  getPaletteGalleryPreviewAsset,
   getPaletteViewerPreviewAsset,
   getStoredPaletteGalleryPreviewAssetSync,
   hasPaletteMasterPhoto,
@@ -73,6 +74,7 @@ import { buildCollectionPanelTitle } from "./modules/collection/panel-state.js";
 import { createCollectionSelectionState } from "./modules/collection/selection-mode.js";
 import { createSameColorMatcher, getPaletteKeyColor } from "./modules/collection/spectrum.js";
 import { toRgbCss } from "./modules/color-format.js";
+import { loadImageElementAsset } from "./modules/image-element-loader.js";
 import { createErrorToastOptions, reportAppError } from "./modules/error-reporting.js";
 import {
   closeSharedPanel,
@@ -89,6 +91,8 @@ import {
   setPaletteNote,
 } from "./palette-storage.js";
 import { requestBackupFlush } from "./backup-service.js";
+import { fetchCommunityCollection } from "./community-api.js";
+import { getPalettesOf, getRecapToAnnounce } from "./modules/recap/recap-stats.js";
 
 const collectionView = createCollectionView(document);
 const {
@@ -117,6 +121,11 @@ const collectionSelectionPublishLabel =
 const DELETE_UNDO_DURATION_MS = 5000;
 /** How long a restored print waits for the reloading gallery to make room for it. */
 const RETURN_SPOT_TIMEOUT_MS = 800;
+const RECAP_ANNOUNCED_KEY = "paletcam:recap-announced:v1";
+const RECAP_SLIP_DURATION_MS = 9000;
+const COLLECTED_PAGE_SIZE = 48;
+/** 480 collected catches, enough to tell whose the reader collects. */
+const MAX_COLLECTED_PAGES = 10;
 const pendingDeletionIds = new Set();
 // Ids deleted for good in this session. The direct viewer works on a snapshot
 // of the collection, and a committed delete leaves `pendingDeletionIds`.
@@ -230,6 +239,7 @@ const galleryPresenter = createGalleryPresenter({
     collectionFilters.hasActive() ? t("collection.emptyFiltered") : t("collection.empty"),
   getCardOptions: () => ({ onOpenViewer: openCollectionPaletteViewer }),
   onOpenDay: openCollectionDay,
+  onOpenRecap: openCollectionRecap,
   onCardMount: applyCardSelectionState,
   syncChrome: syncCollectionPanelChrome,
   afterRender: ({ isEmpty }) => {
@@ -485,18 +495,17 @@ function syncCollectionTally() {
   if (!collectionTally) {
     return;
   }
-  const paletteCount = currentPalettes.length;
-  const colorCount = currentPalettes.reduce(
-    (total, palette) => total + (palette.colors?.length ?? 0),
-    0,
-  );
-  collectionTally.textContent =
-    paletteCount === 0
-      ? ""
-      : t(paletteCount === 1 ? "collection.tally.one" : "collection.tally.other", {
-          palettes: paletteCount.toLocaleString(galleryPresenter.getLocale()),
-          colors: colorCount.toLocaleString(galleryPresenter.getLocale()),
-        });
+  collectionTally.textContent = currentPalettes.length === 0 ? "" : buildTally(currentPalettes);
+}
+
+/** "156 palettes, 624 couleurs" @param {Palette[]} palettes */
+function buildTally(palettes) {
+  const locale = galleryPresenter.getLocale();
+  const colorCount = palettes.reduce((total, palette) => total + (palette.colors?.length ?? 0), 0);
+  return t(palettes.length === 1 ? "collection.tally.one" : "collection.tally.other", {
+    palettes: palettes.length.toLocaleString(locale),
+    colors: colorCount.toLocaleString(locale),
+  });
 }
 
 function syncCollectionPanelChrome() {
@@ -933,6 +942,105 @@ function openCollectionDay(dayKey, cell) {
   }
 }
 
+/** The community catches the reader collected, none when signed out. */
+async function loadCollectedCatches() {
+  const session = getCurrentCommunitySession();
+  /** @type {CommunityFeedItem[]} */
+  const items = [];
+  let after = null;
+  if (session?.token) {
+    for (let page = 0; page < MAX_COLLECTED_PAGES; page += 1) {
+      const { items: pageItems, nextCursor } = await fetchCommunityCollection({
+        token: session.token,
+        after,
+        limit: COLLECTED_PAGE_SIZE,
+        signal: collectionLifecycle.signal,
+      });
+      items.push(...pageItems);
+      after = nextCursor;
+      if (!after) {
+        break;
+      }
+    }
+  }
+  return { items, ownName: session?.user?.name ?? "" };
+}
+
+/**
+ * Opens a month or a year in color, over every catch of it: filters narrow what
+ * the calendar shows, not what happened.
+ * @param {string} period "2026-09" or "2026" @param {Element | null} origin
+ */
+async function openCollectionRecap(period, origin) {
+  if (selectionState.isActive()) {
+    return;
+  }
+  detentFeedback("look");
+  try {
+    const { openRecap } = await import("./modules/recap/recap.js");
+    await openRecap({
+      period,
+      palettes: currentPalettes,
+      origin,
+      loadCollected: loadCollectedCatches,
+    });
+  } catch (error) {
+    reportAppError(error, { logMessage: "Failed to open a recap." });
+    showToast(t("collection.loadErrorToast"), { variant: "error", duration: 1800 });
+  }
+}
+
+/** Says once, on a slip, that a month ended or that the year is ready to look back on. */
+async function announceRecap() {
+  let announced = "";
+  try {
+    announced = localStorage.getItem(RECAP_ANNOUNCED_KEY) ?? "";
+  } catch {
+    // Without storage it would come back at every opening.
+    return;
+  }
+  const period = getRecapToAnnounce(currentPalettes, announced);
+  if (!period) {
+    return;
+  }
+  const isYear = !period.includes("-");
+  const monthLabel = formatNoteDate(`${period}${isYear ? "-01-01" : "-01"}T00:00`, {
+    month: "long",
+  });
+  const palettes = getPalettesOf(currentPalettes, period);
+  const cover = getDayCover(palettes);
+  const photo = new Image();
+  try {
+    await loadImageElementAsset(photo, await getPaletteGalleryPreviewAsset(cover));
+  } catch {
+    // The slip goes out without its print.
+  }
+  if (!collectionPanel?.classList.contains("visible")) {
+    return;
+  }
+  const print = describeSlipPrint(
+    [cover, ...palettes.filter((palette) => palette !== cover)],
+    photo.src,
+  );
+  showToast(
+    isYear
+      ? t("recap.year.ready", { year: period })
+      : t("recap.month.ready", { month: monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1) }),
+    {
+      duration: RECAP_SLIP_DURATION_MS,
+      print: print && { ...print, caption: buildTally(palettes) },
+      actionLabel: t("recap.open"),
+      onAction: () =>
+        void openCollectionRecap(period, document.querySelector("toast-host .toast-print")),
+    },
+  );
+  try {
+    localStorage.setItem(RECAP_ANNOUNCED_KEY, period);
+  } catch {
+    // Announced again next time, at worst.
+  }
+}
+
 function syncSelectModeAfterRender() {
   if (!selectionState.isActive()) {
     return;
@@ -1171,6 +1279,7 @@ export async function openCollectionPanel() {
     !collectionLifecycle.isDestroyed() &&
     collectionPanel.classList.contains("visible")
   ) {
+    void announceRecap();
     void flushDeleteOutbox();
     void moderationSyncController.runNow();
   }

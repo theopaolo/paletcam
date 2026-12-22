@@ -99,7 +99,7 @@ async function copyPublicAssets() {
     await mkdir(dirname(outputPath), { recursive: true });
     if (relativePath.endsWith(".css")) {
       const source = await readFile(join(publicRoot, relativePath), "utf8");
-      await writeFile(outputPath, stripCssCommentsAndIndentation(source), "utf8");
+      await writeFile(outputPath, stripCss(source), "utf8");
       continue;
     }
     await cp(join(publicRoot, relativePath), outputPath);
@@ -107,18 +107,22 @@ async function copyPublicAssets() {
 }
 
 /**
- * Stylesheets ship one file per block, as authored. Comments and indentation
- * are about a sixth of their bytes and nothing on the phone reads them.
+ * Stylesheets ship one file per block, as authored. Comments, indentation and
+ * the line breaks after `{`, `}`, `;` and `,` are about a fifth of their bytes
+ * and nothing on the phone reads them.
  * ponytail: text-level strip, file layout unchanged. It would cut a `/*`
  * inside a CSS string. Use a real minifier if that pattern ever appears.
  */
-function stripCssCommentsAndIndentation(source) {
+function stripCss(source) {
   return `${source
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
-    .join("\n")}\n`;
+    .join("\n")
+    .replace(/([{};,])\n/g, "$1")
+    .replace(/ \{/g, "{")
+    .replace(/([{;}][\w-]+): /g, "$1:")}\n`;
 }
 
 async function listFilesRecursively(rootDir, currentDir = rootDir) {

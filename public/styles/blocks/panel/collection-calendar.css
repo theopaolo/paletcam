@@ -8,11 +8,44 @@
   align-items: start;
 }
 
-.calendar-month-header {
+/* ── the year, in its own colors ── */
+
+.calendar-year {
+  appearance: none;
+  grid-column: 1 / -1;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-8);
+  gap: var(--space-16);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  text-align: right;
+  cursor: pointer;
+}
+
+.calendar-year strong {
+  /* No token this large: the figures are a picture here. */
+  font-size: 4.5rem;
+  font-weight: 600;
+  line-height: 0.9;
+  background: linear-gradient(to right, var(--stops));
+  background-clip: text;
+  color: transparent;
+  transition: scale var(--duration-settle) var(--easing-spring);
+  transform-origin: left;
+}
+
+.calendar-year:active strong {
+  scale: 0.96;
+}
+
+/* ── a month: its name opens its poster, shown in small at the end of the line ── */
+
+.calendar-month-header {
   margin: 0 0 var(--space-8);
   color: var(--color-text-primary);
   font-size: var(--font-size-base);
@@ -20,11 +53,47 @@
   line-height: 1.15;
 }
 
+.calendar-month-open {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .calendar-month-count {
+  margin-left: auto;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+}
+
+.calendar-month-poster {
+  width: 1.625rem;
+  aspect-ratio: 4 / 5;
+  border: 3px solid var(--color-polaroid-shell-light);
+  border-block-width: 7px 5px;
+  border-radius: 1px;
+  background: linear-gradient(to right, var(--stops));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+  rotate: 4deg;
+  transition:
+    rotate var(--duration-settle) var(--easing-spring),
+    scale var(--duration-settle) var(--easing-spring);
+}
+
+.calendar-month-open:active .calendar-month-poster {
+  rotate: 0deg;
+  scale: 1.15;
 }
 
 .calendar-days {
@@ -127,7 +196,9 @@ button.calendar-day:active {
 
 @media (prefers-reduced-motion: reduce) {
   .calendar-print,
-  .calendar-sheet {
+  .calendar-sheet,
+  .calendar-month-poster,
+  .calendar-year strong {
     transition: none;
   }
 }
@@ -178,8 +249,12 @@ span.calendar-day[aria-current] {
   font-size: var(--font-size-sm);
 }
 
+.collection-grid:not([data-columns="1"]) .calendar-month-open {
+  min-height: 0;
+}
+
 .collection-grid:not([data-columns="1"])
-  :is(.calendar-month-count, .calendar-weekday, .calendar-sheet, .calendar-day-number, .calendar-day .palette-swatch-media) {
+  :is(.calendar-month-count, .calendar-month-poster, .calendar-weekday, .calendar-sheet, .calendar-day-number, .calendar-day .palette-swatch-media) {
   display: none;
 }
 
