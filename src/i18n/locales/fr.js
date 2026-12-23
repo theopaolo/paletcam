@@ -402,13 +402,13 @@ const fr = {
   "settings.tab.watermark": "Filigrane",
   "settings.tab.data": "Données",
   "settings.tab.credits": "Crédits",
-  "settings.credits.library":
-    "Chaque couleur que vous capturez trouve son nom dans Color Names, la superbe bibliothèque de David Aerne.",
+  "settings.credits.by": "par",
+  "settings.credits.library": "Cette bibliothèque donne un nom à chaque couleur capturée.",
   "settings.credits.site": "Site de David Aerne, elastiq.ch",
   "settings.credits.next": "Voir d’autres noms de couleurs",
   "settings.credits.thanks":
     "Un grand merci à David pour ses précieux conseils et pour nous avoir aidés à affiner l’extraction des couleurs de vos photos.",
-  "settings.credits.explore": "Explorer les noms",
+  "settings.credits.explore": "Explorer les noms de couleurs",
   "settings.drawerAria": "Réglages",
   "settings.tabsAria": "Onglets des réglages",
   "config.drawerAria": "Réglage de la palette",

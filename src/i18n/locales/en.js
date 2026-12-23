@@ -392,8 +392,8 @@ const en = {
   "settings.tab.watermark": "Watermark",
   "settings.tab.data": "Data",
   "settings.tab.credits": "Credits",
-  "settings.credits.library":
-    "David Aerne’s wonderful Color Names library gives every color you catch a name.",
+  "settings.credits.by": "by",
+  "settings.credits.library": "Every color you catch gets its name from this library.",
   "settings.credits.site": "David Aerne’s website, elastiq.ch",
   "settings.credits.next": "Show more color names",
   "settings.credits.thanks":

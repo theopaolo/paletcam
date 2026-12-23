@@ -437,16 +437,18 @@ class SettingsPanel extends LitElement {
             hidden
           >
             <section class="settings-section">
-              <div class="settings-data-heading">
-                <h2>Color Names</h2>
-                <a
-                  class="settings-credits-site"
-                  href="https://elastiq.ch/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label=${t("settings.credits.site")}
-                >elastiq.ch <span aria-hidden="true">↗</span></a>
-              </div>
+              <h2>
+                Color Names
+                <span class="settings-credits-byline">
+                  ${t("settings.credits.by")}
+                  <a
+                    href="https://elastiq.ch/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label=${t("settings.credits.site")}
+                  >David Aerne</a>
+                </span>
+              </h2>
               <p>${t("settings.credits.library")}</p>
               <button
                 type="button"
@@ -469,20 +471,12 @@ class SettingsPanel extends LitElement {
                 </svg>
               </button>
               <p>${t("settings.credits.thanks")}</p>
-              <div class="settings-data-actions">
-                <a
-                  class="settings-action-button"
-                  href="https://names.color.pizza/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >${t("settings.credits.explore")}</a>
-                <a
-                  class="settings-action-button"
-                  href="https://github.com/meodai/color-names"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >GitHub</a>
-              </div>
+              <a
+                class="settings-credits-explore"
+                href="https://names.color.pizza/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >${t("settings.credits.explore")} <span aria-hidden="true">↗</span></a>
             </section>
           </div>
         </div>

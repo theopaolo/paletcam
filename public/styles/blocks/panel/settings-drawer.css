@@ -138,8 +138,31 @@ settings-panel.is-open .settings-drawer {
   color: var(--color-text-muted);
 }
 
-.settings-credits-site {
+.settings-credits-byline {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.settings-credits-byline a {
+  color: var(--color-text-primary);
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: var(--space-4);
+}
+
+.settings-credits-explore {
+  justify-self: start;
+  padding-block: var(--space-8);
   color: var(--color-accent-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.settings-credits-byline a:hover,
+.settings-credits-explore:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
   text-underline-offset: var(--space-4);
 }
 
@@ -147,6 +170,7 @@ settings-panel.is-open .settings-drawer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) calc(var(--space-32) + var(--space-8));
   min-height: var(--space-48);
+  margin-block: var(--space-8);
   padding: 0;
   border: none;
   border-radius: var(--radius-md);
@@ -188,7 +212,8 @@ settings-panel.is-open .settings-drawer {
   color: var(--color-accent);
 }
 
-.settings-credits-site:focus-visible,
+.settings-credits-byline a:focus-visible,
+.settings-credits-explore:focus-visible,
 .settings-credits-palette:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
