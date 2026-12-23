@@ -20,7 +20,7 @@ import { recordOperationalMetric } from "../operational-metrics.js";
 import { showToast } from "../toast-ui.js";
 import { createSettingsBackupOperationCoordinator } from "./settings-backup-operation.js";
 
-const TAB_IDS = ["login", "language", "watermark", "data"];
+const TAB_IDS = ["login", "language", "watermark", "data", "credits"];
 const SETTINGS_TOGGLE_CLOSE_ICON_SRC = "icons/close.svg";
 
 const EXPORT_FAILURE_PRESENTATIONS = Object.freeze({

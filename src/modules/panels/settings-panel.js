@@ -7,9 +7,35 @@ import { initLoginUi } from "../../login-ui.js";
 import { initBackupUi } from "../../backup-ui.js";
 import { initDeleteAccountUi } from "../../delete-account-ui.js";
 
+// Samples from color-name-list/bestof. Keep the full list lazy until a catch needs it.
+// Each trio ends with a dark swatch for light lettering.
+const creditPalettes = [
+  [
+    ["Buttered Popcorn", "#fff0a4"],
+    ["Magic Potion", "#ff4466"],
+    ["After Midnight", "#38393f"],
+  ],
+  [
+    ["Cotton Candy", "#ffbcd9"],
+    ["Mint to Be", "#98ff97"],
+    ["Deep Lagoon", "#005a6f"],
+  ],
+  [
+    ["Laser Lemon", "#ffff66"],
+    ["Alien Abduction", "#0cff0c"],
+    ["Cosmic Explorer", "#551155"],
+  ],
+  [
+    ["Fizzy Peach", "#f7bc5c"],
+    ["Gummy Dolphins", "#06a9ca"],
+    ["Magic Ink", "#0247fe"],
+  ],
+];
+
 class SettingsPanel extends LitElement {
   constructor() {
     super();
+    this.creditPaletteIndex = 0;
     this.backupOperations = createSettingsBackupOperationCoordinator();
   }
 
@@ -113,6 +139,21 @@ class SettingsPanel extends LitElement {
           >
             <svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64Zm-21.61,74.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z"/></svg>
             <span class="settings-drawer-tab-label">${t("settings.tab.data")}</span>
+          </button>
+          <button
+            class="settings-drawer-tab"
+            id="settingsTabCredits"
+            type="button"
+            role="tab"
+            aria-controls="settingsPanelCredits"
+            aria-selected="false"
+            data-settings-tab="credits"
+            tabindex="-1"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 21C10 19 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-8 11-10 13Z"/>
+            </svg>
+            <span class="settings-drawer-tab-label">${t("settings.tab.credits")}</span>
           </button>
         </div>
 
@@ -397,6 +438,57 @@ class SettingsPanel extends LitElement {
             </button>
           </div>
 
+          <div
+            class="settings-drawer-panel"
+            id="settingsPanelCredits"
+            role="tabpanel"
+            aria-labelledby="settingsTabCredits"
+            data-settings-tabpanel="credits"
+            hidden
+          >
+            <section class="settings-section">
+              <h2>
+                Color Names
+                <span class="settings-credits-byline">
+                  ${t("settings.credits.by")}
+                  <a
+                    href="https://elastiq.ch/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label=${t("settings.credits.site")}
+                  >David Aerne</a>
+                </span>
+              </h2>
+              <p>${t("settings.credits.library")}</p>
+              <button
+                type="button"
+                class="settings-credits-palette"
+                aria-label=${t("settings.credits.next")}
+                aria-describedby="settingsCreditNames"
+                @click=${() => {
+                  this.creditPaletteIndex = (this.creditPaletteIndex + 1) % creditPalettes.length;
+                  this.requestUpdate();
+                }}
+              >
+                <span id="settingsCreditNames" lang="en" aria-live="polite" aria-atomic="true">
+                  ${creditPalettes[this.creditPaletteIndex].map(
+                    ([name, hex]) => html`<span style="background-color: ${hex}">${name}</span>`,
+                  )}
+                </span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3.5-1.5 5-3.5M14 9.5C15.5 7.5 17 6 19 6h2m-3-3 3 3-3 3"/>
+                </svg>
+              </button>
+              <p>${t("settings.credits.thanks")}</p>
+              <a
+                class="settings-credits-explore"
+                href="https://names.color.pizza/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >${t("settings.credits.explore")} <span aria-hidden="true">↗</span></a>
+            </section>
+          </div>
         </div>
       </section>
     `;
