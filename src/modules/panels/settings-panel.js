@@ -104,6 +104,21 @@ class SettingsPanel extends LitElement {
             <svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64Zm-21.61,74.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z"/></svg>
             <span class="settings-drawer-tab-label">${t("settings.tab.data")}</span>
           </button>
+          <button
+            class="settings-drawer-tab"
+            id="settingsTabCredits"
+            type="button"
+            role="tab"
+            aria-controls="settingsPanelCredits"
+            aria-selected="false"
+            data-settings-tab="credits"
+            tabindex="-1"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 21C10 19 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-8 11-10 13Z"/>
+            </svg>
+            <span class="settings-drawer-tab-label">${t("settings.tab.credits")}</span>
+          </button>
         </div>
 
         <div class="settings-drawer-panels">
@@ -387,6 +402,34 @@ class SettingsPanel extends LitElement {
             }
           </div>
 
+          <div
+            class="settings-drawer-panel"
+            id="settingsPanelCredits"
+            role="tabpanel"
+            aria-labelledby="settingsTabCredits"
+            data-settings-tabpanel="credits"
+            hidden
+          >
+            <section class="settings-section">
+              <h2>Color Names</h2>
+              <p>${t("settings.credits.library")}</p>
+              <p>${t("settings.credits.thanks")}</p>
+              <div class="settings-data-actions">
+                <a
+                  class="settings-action-button"
+                  href="https://names.color.pizza/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >${t("settings.credits.explore")}</a>
+                <a
+                  class="settings-action-button"
+                  href="https://github.com/meodai/color-names"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >GitHub</a>
+              </div>
+            </section>
+          </div>
         </div>
       </section>
     `;

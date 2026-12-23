@@ -305,7 +305,8 @@ settings-panel.is-open .settings-drawer {
 
 @media (width <= 465px) {
   .settings-drawer-tab {
-    padding-inline: var(--space-4);
+    flex: auto;
+    padding-inline: 0;
   }
 
   .settings-drawer-tabs {

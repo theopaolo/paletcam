@@ -391,6 +391,12 @@ const en = {
   "settings.tab.language": "Language",
   "settings.tab.watermark": "Watermark",
   "settings.tab.data": "Data",
+  "settings.tab.credits": "Credits",
+  "settings.credits.library":
+    "From Buttered Popcorn to After Midnight, the color names you see throughout the app come from David Aerne’s wonderful Color Names library.",
+  "settings.credits.thanks":
+    "Special thanks to David for his thoughtful feedback and for helping us fine-tune how we extract colors from your photos.",
+  "settings.credits.explore": "Explore color names",
   "settings.drawerAria": "Settings",
   "settings.tabsAria": "Settings tabs",
   "config.drawerAria": "Palette tuning",

@@ -401,6 +401,12 @@ const fr = {
   "settings.tab.language": "Langue",
   "settings.tab.watermark": "Filigrane",
   "settings.tab.data": "Données",
+  "settings.tab.credits": "Crédits",
+  "settings.credits.library":
+    "De Buttered Popcorn à After Midnight, les noms de couleurs que vous voyez dans l’application viennent de Color Names, la superbe bibliothèque de David Aerne.",
+  "settings.credits.thanks":
+    "Un grand merci à David pour ses précieux conseils et son aide pour affiner l’extraction des couleurs de vos photos.",
+  "settings.credits.explore": "Explorer les noms",
   "settings.drawerAria": "Réglages",
   "settings.tabsAria": "Onglets des réglages",
   "config.drawerAria": "Réglage de la palette",
