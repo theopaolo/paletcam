@@ -393,7 +393,9 @@ const en = {
   "settings.tab.data": "Data",
   "settings.tab.credits": "Credits",
   "settings.credits.library":
-    "From Buttered Popcorn to After Midnight, the color names you see throughout the app come from David Aerne’s wonderful Color Names library.",
+    "David Aerne’s wonderful Color Names library gives every color you catch a name.",
+  "settings.credits.site": "David Aerne’s website, elastiq.ch",
+  "settings.credits.next": "Show more color names",
   "settings.credits.thanks":
     "Special thanks to David for his thoughtful feedback and for helping us fine-tune how we extract colors from your photos.",
   "settings.credits.explore": "Explore color names",

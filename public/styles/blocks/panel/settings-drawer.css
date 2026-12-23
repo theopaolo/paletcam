@@ -138,6 +138,62 @@ settings-panel.is-open .settings-drawer {
   color: var(--color-text-muted);
 }
 
+.settings-credits-site {
+  color: var(--color-accent-soft);
+  text-underline-offset: var(--space-4);
+}
+
+.settings-credits-palette {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--space-32) + var(--space-8));
+  min-height: var(--space-48);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface-base);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.settings-credits-palette > span {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.settings-credits-palette span > span {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  color: var(--color-surface-shell);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.settings-credits-palette span > span:last-child {
+  color: var(--color-text-primary);
+}
+
+.settings-credits-palette svg {
+  place-self: center;
+  width: var(--space-16);
+  height: var(--space-16);
+}
+
+.settings-credits-palette:is(:hover, :active) svg {
+  color: var(--color-accent);
+}
+
+.settings-credits-site:focus-visible,
+.settings-credits-palette:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .settings-account {
   overflow-wrap: anywhere;
 }

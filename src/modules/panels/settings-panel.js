@@ -7,9 +7,35 @@ import { initLoginUi } from "../../login-ui.js";
 import { initBackupUi } from "../../backup-ui.js";
 import { initDeleteAccountUi } from "../../delete-account-ui.js";
 
+// Samples from color-name-list/bestof. Keep the full list lazy until a catch needs it.
+// Each trio ends with a dark swatch for light lettering.
+const creditPalettes = [
+  [
+    ["Buttered Popcorn", "#fff0a4"],
+    ["Magic Potion", "#ff4466"],
+    ["After Midnight", "#38393f"],
+  ],
+  [
+    ["Cotton Candy", "#ffbcd9"],
+    ["Mint to Be", "#98ff97"],
+    ["Deep Lagoon", "#005a6f"],
+  ],
+  [
+    ["Laser Lemon", "#ffff66"],
+    ["Alien Abduction", "#0cff0c"],
+    ["Cosmic Explorer", "#551155"],
+  ],
+  [
+    ["Fizzy Peach", "#f7bc5c"],
+    ["Gummy Dolphins", "#06a9ca"],
+    ["Magic Ink", "#0247fe"],
+  ],
+];
+
 class SettingsPanel extends LitElement {
   constructor() {
     super();
+    this.creditPaletteIndex = 0;
     this.backupOperations = createSettingsBackupOperationCoordinator();
   }
 
@@ -411,8 +437,37 @@ class SettingsPanel extends LitElement {
             hidden
           >
             <section class="settings-section">
-              <h2>Color Names</h2>
+              <div class="settings-data-heading">
+                <h2>Color Names</h2>
+                <a
+                  class="settings-credits-site"
+                  href="https://elastiq.ch/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label=${t("settings.credits.site")}
+                >elastiq.ch <span aria-hidden="true">↗</span></a>
+              </div>
               <p>${t("settings.credits.library")}</p>
+              <button
+                type="button"
+                class="settings-credits-palette"
+                aria-label=${t("settings.credits.next")}
+                aria-describedby="settingsCreditNames"
+                @click=${() => {
+                  this.creditPaletteIndex = (this.creditPaletteIndex + 1) % creditPalettes.length;
+                  this.requestUpdate();
+                }}
+              >
+                <span id="settingsCreditNames" lang="en" aria-live="polite" aria-atomic="true">
+                  ${creditPalettes[this.creditPaletteIndex].map(
+                    ([name, hex]) => html`<span style="background-color: ${hex}">${name}</span>`,
+                  )}
+                </span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3.5-1.5 5-3.5M14 9.5C15.5 7.5 17 6 19 6h2m-3-3 3 3-3 3"/>
+                </svg>
+              </button>
               <p>${t("settings.credits.thanks")}</p>
               <div class="settings-data-actions">
                 <a
