@@ -86,6 +86,10 @@ function computeNeutralThreshold(candidates, totalMass) {
   return Math.min(0.06, baseThreshold);
 }
 
+// A pin counts as seen when the candidates within its radius hold this share
+// of the frame: the same floor as the pixel presence scan (frozen-pins.js).
+const PINNED_SEEN_MASS_SHARE = 0.0005;
+
 // Loyalty bonus (in chroma units) for neutral exemplars near a previous
 // palette color, so a band doesn't flap between two similarly-clean grays
 // from one extraction to the next.
@@ -109,6 +113,7 @@ function pickNeutralBands(
   minDarkBandMass,
   previousLabs,
   neutralBalance,
+  pinnedLabs = [],
 ) {
   if (slots <= 0 || neutralCandidates.length === 0) return [];
   const bands = [
@@ -122,6 +127,8 @@ function pickNeutralBands(
   }
   const eligible = bands
     .filter((band) => totalMass(band) >= (band.key === "dark" ? minDarkBandMass : minBandMass))
+    // A pinned black, grey or white already stands for its band.
+    .filter((band) => !pinnedLabs.some((pin) => pin.L >= band.lo && pin.L < band.hi))
     .sort((a, b) => totalMass(b) - totalMass(a));
   const ordered =
     neutralBalance === "neutrals" && slots >= 2
@@ -168,6 +175,7 @@ function greedySelectChromatic(
   previousLabs,
   loyaltyStrength,
   colorMath,
+  anchors = [],
 ) {
   if (slots <= 0 || candidates.length === 0) return [];
   const maxChroma = Math.max(...candidates.map((c) => c.vividC)) || 1;
@@ -187,9 +195,12 @@ function greedySelectChromatic(
       loyaltyNorm: computeLoyalty(blendedLab, previousLabs),
     };
   });
-  const picked = [];
+  // Pinned colors count as already picked: nothing lands within their radius
+  // or hue wedge, and they pull the hue spread like any other pick.
+  const picked = [...anchors];
+  const target = anchors.length + slots;
 
-  while (picked.length < slots && available.length > 0) {
+  while (picked.length < target && available.length > 0) {
     let bestIndex = -1;
     let bestScore = -Infinity;
     for (let i = 0; i < available.length; i += 1) {
@@ -223,7 +234,7 @@ function greedySelectChromatic(
     }
     picked.push(available.splice(bestIndex, 1)[0]);
   }
-  return picked;
+  return picked.slice(anchors.length);
 }
 
 // Hysteresis: candidates near a swatch from the previous extraction get a
@@ -266,7 +277,9 @@ function padToCount(colors, candidates, swatchCount, tone, colorMath) {
     }
   }
   while (colors.length + filler.length < swatchCount) {
-    filler.push({ ...colors[colors.length - 1] });
+    const last = filler[filler.length - 1] ?? colors[colors.length - 1];
+    if (!last) break;
+    filler.push({ ...last });
   }
   return [...colors, ...filler].slice(0, swatchCount);
 }
@@ -286,13 +299,28 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
     neutralBalance = "balanced",
     previousColors = [],
     loyaltyStrength = 0.3,
+    // Colors the user pinned. They keep their stripe whatever the frame
+    // holds, so the selector fills only the other stripes and keeps those
+    // away from them. Without this a pinned red comes back in a live stripe.
+    pinnedColors = [],
     // `srgb` exists only so the debug harness can replay the superseded
     // pipeline exactly. The production default remains perceptual throughout.
     colorMath = "oklab",
   } = params;
 
-  const empty = { colors: [], candidates: [], neutralCount: 0, neutralThreshold: 0 };
+  const empty = {
+    colors: [],
+    candidates: [],
+    neutralCount: 0,
+    neutralThreshold: 0,
+    pinnedSeen: [],
+  };
   if (candidates.length === 0) return empty;
+
+  const pins = (Array.isArray(pinnedColors) ? pinnedColors : [])
+    .filter((color) => color && Number.isFinite(color.r))
+    .slice(0, swatchCount);
+  const liveCount = swatchCount - pins.length;
 
   const totalMass = candidates.reduce((sum, c) => sum + c.mass, 0);
   const neutralThreshold = computeNeutralThreshold(candidates, totalMass);
@@ -301,9 +329,25 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
   const chromaticCandidates = candidates.filter((c) => c.c >= neutralThreshold);
 
   const neutralFraction = neutralCandidates.reduce((sum, c) => sum + c.mass, 0) / totalMass;
+  const pinnedAnchors = pins.map((color) => {
+    const lab = rgbToOklab(color.r, color.g, color.b);
+    const hue = Math.atan2(lab.b, lab.a) * (180 / Math.PI);
+    return {
+      blendedL: lab.L,
+      blendedA: lab.a,
+      blendedB: lab.b,
+      L: lab.L,
+      hue: hue < 0 ? hue + 360 : hue,
+      isNeutral: Math.hypot(lab.a, lab.b) < neutralThreshold,
+    };
+  });
+  const pinnedNeutrals = pinnedAnchors.filter((pin) => pin.isNeutral);
+  const pinnedChromatics = pinnedAnchors.filter((pin) => !pin.isNeutral);
+
   const maxNeutral = chromaticCandidates.length > 0 ? Math.min(swatchCount - 1, 3) : swatchCount;
   const neutralPolicy = NEUTRAL_POLICIES[neutralBalance] ?? NEUTRAL_POLICIES.balanced;
   const proportionalNeutral = Math.round(swatchCount * neutralFraction * neutralPolicy.slotScale);
+  // The neutral budget is for the whole palette, pinned neutrals included.
   let requestedNeutral = Math.min(proportionalNeutral, maxNeutral);
   if (neutralBalance === "color" && chromaticCandidates.length > 0) {
     requestedNeutral = Math.min(requestedNeutral, 1);
@@ -319,14 +363,15 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
   const minBandMass = Math.max(1, totalMass * neutralPolicy.massFloor);
   const neutralPicks = pickNeutralBands(
     neutralCandidates,
-    Math.max(0, requestedNeutral),
+    Math.min(liveCount, Math.max(0, requestedNeutral - pinnedNeutrals.length)),
     minBandMass,
     Math.max(1, totalMass * neutralPolicy.darkMassFloor),
     previousLabs,
     neutralBalance,
+    pinnedNeutrals,
   );
 
-  const chromaticSlots = swatchCount - neutralPicks.length;
+  const chromaticSlots = liveCount - neutralPicks.length;
   const chromaticPicks = greedySelectChromatic(
     chromaticCandidates,
     chromaticSlots,
@@ -338,6 +383,7 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
     previousLabs,
     loyaltyStrength,
     colorMath,
+    pinnedChromatics,
   );
 
   const neutralColors = neutralPicks.map((c) => ({
@@ -354,13 +400,43 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
 
   const sorted = [...neutralColors, ...chromaticColors].sort((x, y) => x.L - y.L);
   let colors = sorted.map((entry) => ({ ...entry.rgb, population: entry.population }));
-  colors = padToCount(colors, [...chromaticCandidates], swatchCount, tone, colorMath);
+  // Neutral candidates come last: they only fill in when a pin holds the one
+  // neutral band of a frame with no chromatic color left to show.
+  colors = padToCount(
+    colors,
+    [...chromaticCandidates, ...neutralCandidates],
+    liveCount,
+    tone,
+    colorMath,
+  );
+
+  // What the selector held back for each pin: the candidates inside its
+  // radius. Their mass is the pin's density, and it says whether the pinned
+  // color is still in the frame when the fixed-radius pixel scan misses it
+  // (a tone-blended pin is more saturated than its object's pixels).
+  const pinnedMass = pinnedAnchors.map((pin) =>
+    candidates.reduce((sum, candidate) => {
+      const lab = pin.isNeutral ? candidate : blendCandidate(candidate, tone, colorMath).lab;
+      const distance = Math.hypot(lab.L - pin.blendedL, lab.a - pin.blendedA, lab.b - pin.blendedB);
+      return distance < repulsionRadius ? sum + candidate.mass : sum;
+    }, 0),
+  );
 
   return {
-    colors,
+    // Live colors first, then the pins in the order they came in.
+    colors: [
+      ...colors,
+      ...pins.map((color, index) => ({
+        r: color.r,
+        g: color.g,
+        b: color.b,
+        population: Math.round(pinnedMass[index]),
+      })),
+    ],
     candidates: chromaticCandidates,
     neutralCount: neutralPicks.length,
     neutralThreshold,
+    pinnedSeen: pinnedMass.map((mass) => mass >= totalMass * PINNED_SEEN_MASS_SHARE),
   };
 }
 

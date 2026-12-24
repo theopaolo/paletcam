@@ -93,7 +93,11 @@ describe("live preview extraction worker path", () => {
       height: 2,
       imageData: request.imageData,
       options: {
-        hybrid: { candidatePoolSize: 24, previousColors: [] },
+        hybrid: {
+          candidatePoolSize: 24,
+          pinnedColors: FROZEN_ENTRIES.map((entry) => entry.color),
+          previousColors: [],
+        },
         medianCut: { colorBits: 5 },
       },
       swatchCount: 2,
@@ -162,14 +166,18 @@ describe("live preview extraction synchronous fallback", () => {
       result: {
         colors: RAW_COLORS,
         frozenPresence: [
-          { slot: 1, presence: 0.25 },
-          { slot: 4, presence: 0 },
+          { slot: 1, presence: 0.25, seen: false },
+          { slot: 4, presence: 0, seen: false },
         ],
         origins: ORIGINS,
       },
     });
     const options = {
-      hybrid: { candidatePoolSize: 24, previousColors: [] },
+      hybrid: {
+        candidatePoolSize: 24,
+        pinnedColors: FROZEN_ENTRIES.map((entry) => entry.color),
+        previousColors: [],
+      },
       medianCut: { colorBits: 5 },
     };
     expect(fixture.extract).toHaveBeenCalledWith(request.imageData, 3, 2, 2, options);
@@ -245,6 +253,7 @@ describe("live preview extraction state", () => {
 
     const secondPayload = fixture.requestExtractionMock.mock.calls[1][0];
     expect(secondPayload.options.hybrid).toEqual({
+      pinnedColors: FROZEN_ENTRIES.map((entry) => entry.color),
       previousColors: RAW_COLORS,
       threshold: 8,
     });

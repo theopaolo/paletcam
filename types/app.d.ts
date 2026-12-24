@@ -335,10 +335,12 @@ interface PaletteExtractionResult {
   candidates?: unknown[];
   neutralCount?: number;
   neutralThreshold?: number;
+  pinnedSeen?: boolean[];
 }
 
 interface HybridExtractionSettings extends Partial<HybridSettings> {
   previousColors?: RgbColor[];
+  pinnedColors?: RgbColor[];
 }
 
 interface PaletteExtractionOptions {
@@ -642,8 +644,7 @@ interface FrozenPinStore {
   size(): number;
   applyToColors(colors: RgbColor[]): RgbColor[];
   processPresence(
-    presence: Array<{ slot: number; presence: number }>,
-    rawColors?: RgbColor[],
+    presence: Array<{ slot: number; presence: number; seen?: boolean }>,
   ): Array<{ slot: number; entry: FrozenPinEntry }>;
   reset(): void;
 }

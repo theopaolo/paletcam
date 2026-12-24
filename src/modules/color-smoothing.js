@@ -23,16 +23,6 @@ function labDistanceSquared(labA, labB) {
   return dL * dL + dA * dA + dB * dB;
 }
 
-/** Would the live smoother hold this swatch at rest? */
-export function isWithinColorDeadband(color, candidate) {
-  return (
-    labDistanceSquared(
-      rgbToOklab(color.r, color.g, color.b),
-      rgbToOklab(candidate.r, candidate.g, candidate.b),
-    ) < COLOR_DISTANCE_THRESHOLD_SQUARED
-  );
-}
-
 // Reorder `incoming` so each slot best matches the corresponding slot in
 // `reference` by ΔEOK.  Uses a greedy closest-pair strategy that works well
 // for small palettes (4-8 colors).

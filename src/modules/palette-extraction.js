@@ -57,6 +57,7 @@ export function extractPaletteColors(
     tone: hybrid.tone,
     neutralBalance: hybrid.neutralBalance,
     previousColors: hybrid.previousColors,
+    pinnedColors: hybrid.pinnedColors,
     loyaltyStrength: hybrid.loyaltyStrength,
   });
 }

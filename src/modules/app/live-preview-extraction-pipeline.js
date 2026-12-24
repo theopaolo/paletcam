@@ -1,7 +1,7 @@
 /** @typedef {RgbColor & {population?: number}} ExtractedColor */
 /** @typedef {{x: number, y: number} | null} SwatchOrigin */
 /** @typedef {{slot: number, color: RgbColor}} FrozenEntry */
-/** @typedef {{slot: number, presence: number}} FrozenPresence */
+/** @typedef {{slot: number, presence: number, seen?: boolean}} FrozenPresence */
 /**
  * @typedef {{
  *   colors: ExtractedColor[],
@@ -35,7 +35,7 @@
  *     height: number,
  *     swatchCount: number,
  *     options: object,
- *   ): {colors: ExtractedColor[]},
+ *   ): {colors: ExtractedColor[], pinnedSeen?: boolean[]},
  *   originTracker: {
  *     compute(
  *       imageData: Uint8ClampedArray,
@@ -67,7 +67,7 @@ export function createLivePreviewExtractionPipeline({
   let latestWorkerDurationMs = null;
 
   /** @param {object} medianCutSettings @param {object} hybridSettings */
-  function buildOptions(medianCutSettings, hybridSettings) {
+  function buildOptions(medianCutSettings, hybridSettings, frozenColors) {
     return {
       medianCut: { ...medianCutSettings },
       hybrid: {
@@ -75,6 +75,9 @@ export function createLivePreviewExtractionPipeline({
         // Keep the raw quantizer output as the perceptual selector's stability
         // bias. Smoothed display colors must never feed back into extraction.
         previousColors: lastExtractedColors ?? [],
+        // The selector fills the unpinned stripes only, away from the pins,
+        // and returns the pins after the live colors.
+        pinnedColors: frozenColors.map((entry) => entry.color),
       },
     };
   }
@@ -120,7 +123,7 @@ export function createLivePreviewExtractionPipeline({
     frozenEntries,
   }) {
     const frozenColors = Array.isArray(frozenEntries) ? frozenEntries : [];
-    const options = buildOptions(medianCutSettings, hybridSettings);
+    const options = buildOptions(medianCutSettings, hybridSettings, frozenColors);
     const delegatedToWorker = worker.requestExtraction({
       imageData,
       bitmap,
@@ -156,6 +159,7 @@ export function createLivePreviewExtractionPipeline({
       frozenPresence = frozenColors.map((entry, index) => ({
         slot: entry.slot,
         presence: presence[index] ?? 0,
+        seen: extraction.pinnedSeen?.[index] === true,
       }));
     }
 

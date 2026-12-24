@@ -55,7 +55,7 @@ function isValidExtractionRequest(payload) {
   );
 }
 
-function computeFrozenPresence(imageData, width, height, frozenColors) {
+function computeFrozenPresence(imageData, width, height, frozenColors, pinnedSeen) {
   if (!Array.isArray(frozenColors) || frozenColors.length === 0) {
     return [];
   }
@@ -70,6 +70,7 @@ function computeFrozenPresence(imageData, width, height, frozenColors) {
   return frozenColors.map((entry, index) => ({
     slot: entry.slot,
     presence: presence[index] ?? 0,
+    seen: pinnedSeen?.[index] === true,
   }));
 }
 
@@ -105,6 +106,7 @@ globalThis.addEventListener("message", (event) => {
       payload.width,
       payload.height,
       payload.frozenColors,
+      result.pinnedSeen,
     );
 
     globalThis.postMessage({

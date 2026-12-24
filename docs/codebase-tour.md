@@ -277,8 +277,8 @@ itself.
 
 The worker measures what fraction of the frame's pixels still match each
 frozen color. The threshold is 25% of the best presence that pin ever
-measured, clamped between 0.05% and 0.4%. A fresh raw swatch within the
-smoother's deadband also counts as a match. A tap during a transition can
+measured, clamped between 0.05% and 0.4%. The selector also reports each pin as seen when the candidates it
+held back for that pin hold 0.05% of the frame, and that counts as a match. A tap during a transition can
 freeze a blend. Until the first match, the pin gets one smoothing window
 (5 extractions) before it releases. Once confirmed, it releases after 2
 consecutive misses.

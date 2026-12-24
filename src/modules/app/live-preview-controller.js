@@ -205,16 +205,16 @@ export function createLivePreviewController({
     syncSwatchLockHints(lastVisiblePaletteColors);
   }
 
-  function processFrozenPresence(presenceEntries, rawColors) {
-    const released = frozenPins.processPresence(presenceEntries, rawColors);
+  function processFrozenPresence(presenceEntries) {
+    const released = frozenPins.processPresence(presenceEntries);
     handleReleasedPins(released, { animate: true });
     if (released.length > 0) {
       triggerHaptic(HAPTIC_SCENE_RELEASE_PATTERN);
     }
   }
 
-  function applyExtractionResult({ colors, frozenPresence }) {
-    processFrozenPresence(frozenPresence, colors);
+  function applyExtractionResult({ frozenPresence }) {
+    processFrozenPresence(frozenPresence);
   }
 
   function canToggleFreeze() {

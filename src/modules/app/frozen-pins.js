@@ -1,4 +1,4 @@
-import { ACCUMULATOR_MAX_SIZE, isWithinColorDeadband } from "../color-smoothing.js";
+import { ACCUMULATOR_MAX_SIZE } from "../color-smoothing.js";
 
 /**
  * State machine for frozen palette pins: which swatch slots are pinned to a
@@ -54,18 +54,16 @@ export function createFrozenPinStore() {
   /**
    * Per-pin presence watchdog: releases a pin once its matching pixels have
    * been absent from the frame for consecutive extractions.
-   * @param {Array<{ slot: number, presence: number }>} presenceEntries
-   * @param {RgbColor[]} rawColors Fresh extraction, before smoothing or pin overlays.
+   * @param {Array<{ slot: number, presence: number, seen?: boolean }>} presenceEntries
    */
-  function processPresence(presenceEntries, rawColors = []) {
+  function processPresence(presenceEntries) {
     if (!Array.isArray(presenceEntries) || presenceEntries.length === 0) {
       return [];
     }
 
     const released = [];
-    for (const { slot, presence } of presenceEntries) {
-      const pin = pins.get(slot);
-      if (!pin) {
+    for (const { slot, presence, seen = false } of presenceEntries) {
+      if (!pins.has(slot)) {
         presenceBreaches.delete(slot);
         continue;
       }
@@ -82,13 +80,10 @@ export function createFrozenPinStore() {
         Math.max(PRESENCE_MIN_THRESHOLD, state.maxPresence * PRESENCE_BASELINE_RATIO),
       );
 
-      // The pixel match is a fixed RGB radius; the quantizer can still hold a
-      // color the radius misses.
-      // Check all raw slots because the smoother reorders them before display.
-      if (
-        presence >= releaseThreshold ||
-        rawColors.some((color) => isWithinColorDeadband(pin.color, color))
-      ) {
+      // The pixel match is a fixed RGB radius. `seen` is the selector saying
+      // it held back candidates for this pin, which covers a pinned color
+      // more saturated than its object's pixels.
+      if (presence >= releaseThreshold || seen) {
         state.confirmed = true;
         state.breachCount = 0;
       } else {

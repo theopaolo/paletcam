@@ -9,6 +9,7 @@ const HEIGHT = 64;
 const RED = { r: 200, g: 40, b: 40 };
 const BLUE = { r: 40, g: 80, b: 200 };
 const YELLOW = { r: 230, g: 200, b: 40 };
+const GREEN = { r: 40, g: 170, b: 80 };
 const GRAY = { r: 128, g: 128, b: 128 };
 const BLACK = { r: 0, g: 0, b: 0 };
 const WHITE = { r: 255, g: 255, b: 255 };
@@ -130,6 +131,58 @@ describe("selectPaletteHybrid", () => {
     expectPaletteCovers(withoutBlack.colors, [RED, BLUE, YELLOW]);
     expect(withBlack.neutralCount).toBe(1);
     expectPaletteCovers(withBlack.colors, [BLACK, RED, BLUE]);
+  });
+
+  test("a pinned color keeps live stripes away and comes back after them", () => {
+    const frame = createBandedFrame([
+      ...Array(16).fill(RED),
+      ...Array(16).fill(BLUE),
+      ...Array(16).fill(YELLOW),
+      ...Array(16).fill(GREEN),
+    ]);
+    // Close to the frame's red, as a pin taken a moment earlier would be.
+    const pinnedRed = { r: 210, g: 50, b: 45 };
+
+    const { colors, pinnedSeen } = selectPaletteHybrid(frame, WIDTH, HEIGHT, 3, {
+      pinnedColors: [pinnedRed],
+    });
+
+    expect(colors).toHaveLength(3);
+    expect(colors[2]).toMatchObject(pinnedRed);
+    expect(colors[2].population).toBeGreaterThan(0);
+    expect(pinnedSeen).toEqual([true]);
+    for (const live of colors.slice(0, 2)) {
+      expect(rgbDistance(live, RED)).toBeGreaterThan(EXTRACTION_TOLERANCE);
+    }
+  });
+
+  test("a pinned color missing from the frame is reported unseen", () => {
+    const frame = createBandedFrame([...Array(32).fill(BLUE), ...Array(32).fill(YELLOW)]);
+
+    const { colors, pinnedSeen } = selectPaletteHybrid(frame, WIDTH, HEIGHT, 3, {
+      pinnedColors: [RED],
+    });
+
+    expect(pinnedSeen).toEqual([false]);
+    expect(colors[2]).toMatchObject({ ...RED, population: 0 });
+    expectPaletteCovers(colors.slice(0, 2), [BLUE, YELLOW]);
+  });
+
+  test("a pinned white stands for the light band", () => {
+    const frame = createBandedFrame([
+      ...Array(24).fill(WHITE),
+      ...Array(20).fill(RED),
+      ...Array(20).fill(BLUE),
+    ]);
+    const pinnedWhite = { r: 250, g: 250, b: 250 };
+
+    const { colors, neutralCount } = selectPaletteHybrid(frame, WIDTH, HEIGHT, 3, {
+      pinnedColors: [pinnedWhite],
+    });
+
+    expect(neutralCount).toBe(0);
+    expectPaletteCovers(colors.slice(0, 2), [RED, BLUE]);
+    expect(colors[2]).toMatchObject(pinnedWhite);
   });
 
   test("returns an empty palette for degenerate input", () => {
