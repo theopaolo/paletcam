@@ -1,3 +1,4 @@
+import { isOnline } from "./modules/connectivity.js";
 import { getAppSettings, subscribeAppSettings } from "./app-settings.js";
 import { setLocale, t } from "./i18n.js";
 import { recordOperationalMetric } from "./modules/operational-metrics.js";
@@ -23,7 +24,7 @@ function bindServiceWorkerUpdateChecks(registration) {
   let isUpdating = false;
 
   const triggerUpdate = () => {
-    if (!registration || isUpdating) {
+    if (!isOnline() || !registration || isUpdating) {
       return;
     }
 
@@ -56,6 +57,7 @@ function bindServiceWorkerUpdateChecks(registration) {
 
   const intervalId = globalThis.setInterval(triggerUpdate, SERVICE_WORKER_UPDATE_INTERVAL_MS);
 
+  window.addEventListener("online", triggerUpdate);
   window.addEventListener("focus", triggerUpdate);
   window.addEventListener("pageshow", triggerUpdate);
   document.addEventListener("visibilitychange", () => {

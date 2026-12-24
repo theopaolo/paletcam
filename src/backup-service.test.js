@@ -103,6 +103,76 @@ afterEach(() => {
 });
 
 describe("backup service flush", () => {
+  test("keeps local edits and deletions pending offline and resumes without waiting for a timer", async () => {
+    let online = false;
+    let resume;
+    const unsubscribe = mock(() => {});
+    mock.module(new URL("./modules/connectivity.js", import.meta.url).href, () => ({
+      isOnline: () => online,
+      onNetworkResume: (callback) => {
+        resume = callback;
+        return unsubscribe;
+      },
+    }));
+    const { api, ledger, module } = await loadService({
+      dirtyBatches: [[createDirtyPalette(1, "uid-one")], []],
+      tombstones: [{ backupUid: "deleted" }],
+    });
+    const cleanup = module.initializeBackupService();
+    try {
+      const status = await module.requestBackupFlush({ immediate: true });
+      expect(status).toMatchObject({ paired: true, phase: "idle", errorCode: null });
+      expect(api.fetchBackupManifest).not.toHaveBeenCalled();
+      expect(ledger.resolveBackupTombstones).not.toHaveBeenCalled();
+      expect(ledger.markPaletteBackedUp).not.toHaveBeenCalled();
+
+      online = true;
+      await resume();
+      expect(api.fetchBackupManifest).toHaveBeenCalledTimes(1);
+      expect(api.deleteBackupPalette).toHaveBeenCalledWith(CREDENTIALS, "deleted");
+      expect(ledger.resolveBackupTombstones).toHaveBeenCalledWith(["deleted"]);
+      expect(ledger.markPaletteBackedUp).toHaveBeenCalledTimes(1);
+    } finally {
+      cleanup();
+    }
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test("retries after a quick reconnect while the failed upload is still settling", async () => {
+    let resume;
+    mock.module(new URL("./modules/connectivity.js", import.meta.url).href, () => ({
+      isOnline: () => true,
+      onNetworkResume: (callback) => {
+        resume = callback;
+        return () => {};
+      },
+    }));
+    const palette = createDirtyPalette(1, "uid-one");
+    const { api, ledger, module } = await loadService({
+      dirtyBatches: [[palette], [palette], []],
+    });
+    const started = Promise.withResolvers();
+    const upload = Promise.withResolvers();
+    api.putBackupPalette.mockImplementationOnce(() => {
+      started.resolve();
+      return upload.promise;
+    });
+    const cleanup = module.initializeBackupService();
+    try {
+      const firstPass = module.runBackupFlush();
+      await started.promise;
+      const resumed = resume();
+      expect(api.fetchBackupManifest).toHaveBeenCalledTimes(1);
+      upload.reject(Object.assign(new Error("interrupted"), { code: "network" }));
+      await Promise.all([firstPass, resumed]);
+      expect(api.putBackupPalette).toHaveBeenCalledTimes(2);
+      expect(ledger.markPaletteBackedUp).toHaveBeenCalledTimes(1);
+      expect(module.getBackupStatusSnapshot().errorCode).toBeNull();
+    } finally {
+      cleanup();
+    }
+  });
+
   test("does nothing without credentials", async () => {
     const { api, module } = await loadService({ credentials: null });
 

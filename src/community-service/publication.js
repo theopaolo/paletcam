@@ -1,3 +1,4 @@
+import { isOnline } from "../modules/connectivity.js";
 import {
   CATCH_MODERATION_STATUSES,
   normalizeCatchStatus,
@@ -654,6 +655,9 @@ async function publishPaletteToCommunityFeedOperation(palette, publicationSessio
   try {
     await reconcilePendingPublication(operationKey, token, palette, remoteOwnerAccountKey);
     assertPublicationSessionCurrent(publicationSession);
+    // A known offline attempt must not leave an uncertain publication that
+    // would prevent deleting this palette locally.
+    if (!isOnline()) throw createCommunityServiceError("Offline", { code: "OFFLINE" });
     if (!reservePublicationRecovery(operationKey, remoteOwnerAccountKey, palette.id)) {
       throw createCommunityServiceError(
         "Publication recovery storage is unavailable. Free local storage and try again.",

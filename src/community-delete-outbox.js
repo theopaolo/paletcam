@@ -1,3 +1,4 @@
+import { isOnline, onNetworkResume } from "./modules/connectivity.js";
 import { getCommunitySession, subscribeCommunitySession } from "./community-session.js";
 import { COMMUNITY_API_CONTRACT_LIMITS } from "./community-api-contract.js";
 import {
@@ -25,6 +26,7 @@ let flushPromise = null;
 let forceFlushRequested = false;
 /** @type {ReturnType<typeof globalThis.setTimeout> | 0} */
 let retryTimeoutId = 0;
+let unsubscribeNetwork = () => {};
 let unsubscribeCommunitySession = () => {};
 let legacyMigrationPromise = null;
 const leaseOwner = createLeaseIdentity();
@@ -455,14 +457,6 @@ async function readOutbox() {
   return result.entries;
 }
 
-function isOnline() {
-  if (typeof navigator === "undefined") {
-    return true;
-  }
-
-  return navigator.onLine !== false;
-}
-
 function clearRetryTimeout() {
   if (!retryTimeoutId) {
     return;
@@ -518,6 +512,7 @@ function flushDeleteOutboxInBackground(options) {
 }
 
 function reconcilePublicationRecoveryInBackground() {
+  if (!isOnline()) return;
   void reconcilePublicationRecoveryForCurrentSession().catch((error) => {
     reportAppError(error, {
       logMessage: "Failed to reconcile an uncertain community publication.",
@@ -527,18 +522,6 @@ function reconcilePublicationRecoveryInBackground() {
 }
 
 function handleOnline() {
-  reconcilePublicationRecoveryInBackground();
-  flushDeleteOutboxInBackground({ force: true });
-}
-
-function handleVisibilityChange() {
-  if (globalThis.document?.visibilityState !== "visible") {
-    return;
-  }
-
-  // Mobile Safari does not always emit `online` when an installed PWA regains
-  // connectivity. Returning to the foreground is a second, bounded recovery
-  // opportunity; transactional leases still prevent duplicate processing.
   reconcilePublicationRecoveryInBackground();
   flushDeleteOutboxInBackground({ force: true });
 }
@@ -688,7 +671,7 @@ async function runOutboxFlush({ force = false } = {}) {
   let dequeuedCount = 0;
   let processedCount = 0;
 
-  while (candidateKeys.size > 0) {
+  while (candidateKeys.size > 0 && isOnline()) {
     if (getSessionAccountKey() !== sessionAccountKey) {
       break;
     }
@@ -759,8 +742,7 @@ export function initializeDeleteOutbox() {
   }
 
   isInitialized = true;
-  globalThis.addEventListener?.("online", handleOnline);
-  globalThis.document?.addEventListener?.("visibilitychange", handleVisibilityChange);
+  unsubscribeNetwork = onNetworkResume(handleOnline);
   unsubscribeCommunitySession = subscribeCommunitySession(handleCommunitySessionChange);
   reconcilePublicationRecoveryInBackground();
   flushDeleteOutboxInBackground();
@@ -768,8 +750,7 @@ export function initializeDeleteOutbox() {
 
 export function resetDeleteOutboxForTests() {
   if (isInitialized) {
-    globalThis.removeEventListener?.("online", handleOnline);
-    globalThis.document?.removeEventListener?.("visibilitychange", handleVisibilityChange);
+    unsubscribeNetwork();
     unsubscribeCommunitySession();
   }
 

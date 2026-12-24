@@ -1,3 +1,4 @@
+import { isOnline } from "./modules/connectivity.js";
 import {
   formatBackupRecoveryCode,
   getBackupCredentials,
@@ -78,6 +79,7 @@ export function initBackupUi(root) {
     const credentials = getBackupCredentials();
     const status = getBackupStatusSnapshot();
     const paired = credentials !== null;
+    const offline = !isOnline();
 
     if (statusLine) {
       statusLine.textContent = !paired
@@ -85,11 +87,14 @@ export function initBackupUi(root) {
         : status.phase === "flushing"
           ? t("settings.backup.statusBusy")
           : t("settings.backup.statusOn");
-      statusLine.classList.toggle("is-protected", paired && !status.errorCode);
+      statusLine.classList.toggle("is-protected", paired && !offline && !status.errorCode);
     }
 
     if (progressLine) {
-      if (paired && status.pullProgress) {
+      if (paired && offline) {
+        progressLine.textContent = t("settings.backup.offline");
+        progressLine.hidden = false;
+      } else if (paired && status.pullProgress) {
         const { phase, fetched, total } = status.pullProgress;
         progressLine.textContent = t(
           phase === "preparing"
@@ -122,7 +127,7 @@ export function initBackupUi(root) {
       createRow.hidden = paired;
     }
     if (createButton) {
-      createButton.disabled = isCreating || isConnecting;
+      createButton.disabled = offline || isCreating || isConnecting;
       createButton.textContent = isCreating
         ? t("settings.backup.createBusy")
         : t("settings.backup.create");
@@ -134,16 +139,16 @@ export function initBackupUi(root) {
       actionsRow.hidden = !paired;
     }
     if (connectButton) {
-      connectButton.disabled = isConnecting || isCreating;
+      connectButton.disabled = offline || isConnecting || isCreating;
       connectButton.textContent = isConnecting
         ? t("settings.backup.connectBusy")
         : t("settings.backup.connect");
     }
     if (backupNowButton instanceof HTMLButtonElement) {
-      backupNowButton.disabled = status.phase === "flushing";
+      backupNowButton.disabled = offline || status.phase === "flushing";
     }
     if (deleteAccountButton) {
-      deleteAccountButton.disabled = status.phase === "flushing" || isDeletingAccount;
+      deleteAccountButton.disabled = offline || status.phase === "flushing" || isDeletingAccount;
       deleteAccountButton.classList.toggle("is-busy", isDeletingAccount);
     }
   }
@@ -272,6 +277,8 @@ export function initBackupUi(root) {
   copyCodeButton?.addEventListener("click", handleCopyCode);
   disconnectButton?.addEventListener("click", handleDisconnect);
   deleteAccountButton?.addEventListener("click", handleDeleteAccount);
+  globalThis.addEventListener("offline", render);
+  globalThis.addEventListener("online", render);
   const unsubscribeLocale = subscribeLocaleChange(render);
   const unsubscribeStatus = subscribeBackupStatus(render);
   const unsubscribeCredentials = subscribeBackupCredentials(render);
@@ -284,6 +291,8 @@ export function initBackupUi(root) {
     copyCodeButton?.removeEventListener("click", handleCopyCode);
     disconnectButton?.removeEventListener("click", handleDisconnect);
     deleteAccountButton?.removeEventListener("click", handleDeleteAccount);
+    globalThis.removeEventListener("offline", render);
+    globalThis.removeEventListener("online", render);
     unsubscribeLocale();
     unsubscribeStatus();
     unsubscribeCredentials();

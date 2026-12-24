@@ -1,3 +1,4 @@
+import { isOnline, onNetworkResume } from "./modules/connectivity.js";
 import {
   abortBackupRequests,
   deleteBackupAccount,
@@ -251,6 +252,11 @@ export function runBackupFlush() {
       return status;
     }
 
+    if (!isOnline()) {
+      notifyStatus({ phase: "idle", paired: true, errorCode: null, pullProgress: null });
+      return status;
+    }
+
     notifyStatus({ phase: "flushing", paired: true, errorCode: null });
     let localDataChanged = false;
     try {
@@ -280,8 +286,8 @@ export function runBackupFlush() {
         lastFlushAt: new Date().toISOString(),
       });
     } catch (error) {
-      if (getBackupCredentials()?.accountId !== credentials.accountId) {
-        // Disconnected or switched account mid-pass: the abort is not a failure.
+      if (!isOnline() || getBackupCredentials()?.accountId !== credentials.accountId) {
+        // Lost connectivity or switched account mid-pass: the abort is not a failure.
         notifyStatus({ phase: "idle", errorCode: null, pullProgress: null });
         return status;
       }
@@ -390,7 +396,18 @@ export function initializeBackupService() {
   const startupTimer = setTimeout(() => void runBackupFlush(), STARTUP_FLUSH_DELAY_MS);
   const intervalTimer = setInterval(() => void runBackupFlush(), FLUSH_INTERVAL_MS);
 
+  // A fast reconnect can arrive before an interrupted upload has settled.
+  // Wait for it to release the single-flight slot before draining the ledger.
+  let stopped = false;
+  const unsubscribe = onNetworkResume(async () => {
+    clearTimeout(startupTimer);
+    if (activeFlush) await activeFlush;
+    if (!stopped && isOnline()) await requestBackupFlush({ immediate: true });
+  });
+
   const cleanup = () => {
+    stopped = true;
+    unsubscribe();
     clearTimeout(startupTimer);
     clearInterval(intervalTimer);
     clearTimeout(debouncedFlushTimer);

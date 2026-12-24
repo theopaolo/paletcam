@@ -1,3 +1,4 @@
+import { isOnline, onNetworkResume } from "./connectivity.js";
 import { getLogApiBaseUrl } from "../config.js";
 import {
   classifyClientFamily,
@@ -166,8 +167,10 @@ function incrementBoundedCounter(value) {
   return Math.min(Number.MAX_SAFE_INTEGER, value + 1);
 }
 
+onNetworkResume(runNextLogDelivery);
+
 function runNextLogDelivery() {
-  if (isLogDeliveryInFlight) return;
+  if (!isOnline() || isLogDeliveryInFlight) return;
   const delivery = pendingLogDeliveries.shift();
   if (!delivery) return;
 

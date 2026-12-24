@@ -1,3 +1,4 @@
+import { isOnline, onNetworkResume } from "./modules/connectivity.js";
 import { getApiBaseUrl } from "./config.js";
 import { requestJson } from "./modules/http-request.js";
 
@@ -30,10 +31,6 @@ function detectPlatform() {
     return "android";
   }
   return "ios";
-}
-
-function isOnline() {
-  return typeof navigator !== "undefined" ? navigator.onLine : true;
 }
 
 function getPendingCount() {
@@ -117,10 +114,9 @@ function setupNetworkListener() {
         }
       },
     );
-    return;
   }
 
-  globalThis.addEventListener?.("online", () => void flushCaptureStats());
+  onNetworkResume(() => void flushCaptureStats());
 }
 
 // Drain any stats left over from a previous session.

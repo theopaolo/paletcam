@@ -1,3 +1,4 @@
+import { isOnline, onNetworkResume } from "./modules/connectivity.js";
 import {
   captureDeleteOutboxAccountKey,
   flushDeleteOutbox,
@@ -201,7 +202,7 @@ const deletePaletteWithCleanup = createPaletteDeletionUseCase({
   notifyDeleted: dispatchPaletteDeletedEvent,
 });
 const moderationSyncController = createModerationSyncController({
-  isActive: () => Boolean(collectionPanel?.classList.contains("visible")),
+  isActive: () => isOnline() && Boolean(collectionPanel?.classList.contains("visible")),
   runSync: (signal) => syncPublishedPalettesModerationStatus({ signal }),
   onUpdated: loadCollectionUi,
   onError: (error) => {
@@ -948,7 +949,7 @@ async function loadCollectedCatches() {
   /** @type {CommunityFeedItem[]} */
   const items = [];
   let after = null;
-  if (session?.token) {
+  if (isOnline() && session?.token) {
     for (let page = 0; page < MAX_COLLECTED_PAGES; page += 1) {
       const { items: pageItems, nextCursor } = await fetchCommunityCollection({
         token: session.token,
@@ -1179,6 +1180,10 @@ function runPublicationAction(palette, action = "publish", { session } = {}) {
 }
 
 async function handlePublishPalette(palette, action = "publish") {
+  if (!isOnline()) {
+    showToast(t("community.offline"), { duration: 2500 });
+    return;
+  }
   const actionConfig = getPublicationActionConfig(action);
   const publicationSession = getCurrentCommunitySession();
 
@@ -1834,6 +1839,10 @@ function bindCollectionUiEvents() {
   });
 
   bindCollectionEventListener(collectionSelectionPublish, "click", () => {
+    if (!isOnline()) {
+      showToast(t("community.offline"), { duration: 2500 });
+      return;
+    }
     if (collectionSelectionPublish?.dataset.publicationAction === "unpublish") {
       void handleSelectionUnpublish();
       return;
@@ -1950,6 +1959,10 @@ function bindCollectionUiEvents() {
 
   collectionLifecycle.registerCleanup(
     subscribeSharedPanelClosing("collection", handleCollectionPanelClosing),
+  );
+  bindCollectionEventListener(globalThis, "offline", moderationSyncController.stop);
+  collectionLifecycle.registerCleanup(
+    onNetworkResume(() => void moderationSyncController.runNow()),
   );
   // A closed collection reads fresh data on its next open anyway.
   bindCollectionEventListener(globalThis, PALETTES_SYNCED_EVENT, () => {

@@ -581,6 +581,7 @@ const cameraSurfaceLifecycleController = createCameraSurfaceLifecycleController(
 const communityEntryController = createCommunityEntryController({
   communityButton,
   loadCommunityModule: () => import("./community-ui.js"),
+  onOffline: () => showToast(t("community.offline"), { duration: 2500 }),
   onLoadError: (error) => {
     reportAppError(error, { logMessage: "Failed to load community feed." });
     showToast(t("community.loadErrorToast"), { variant: "error", duration: 1800 });

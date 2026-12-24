@@ -1,3 +1,4 @@
+import { isOnline } from "./modules/connectivity.js";
 import {
   fetchCommunityCollection,
   fetchCommunityFeed,
@@ -111,7 +112,7 @@ function hasRequiredElements() {
 /** @param {CommunityFeedState} state */
 function getFeedMessage(state) {
   if (state.status === "error") {
-    return navigator.onLine === false ? t("community.offline") : t("community.error");
+    return !isOnline() ? t("community.offline") : t("community.error");
   }
   if (state.status === "ready") {
     return t(view === "collected" ? "community.collectedEmpty" : "community.empty");
@@ -273,6 +274,7 @@ function setStatus({ message, canRetry }) {
 function watchSentinel(state) {
   loadMoreObserver?.disconnect();
   if (
+    !isOnline() ||
     state.status !== "ready" ||
     !state.hasMore ||
     state.isLoadingMore ||
@@ -581,6 +583,12 @@ function bindCommunityUiEvents() {
   });
   lifecycle.registerCleanup(subscribeCommunitySession(handleCommunitySessionChange));
   listen(elements.retryButton, "click", handleRetryClick);
+  listen(window, "offline", () => {
+    if (elements.panel?.classList.contains("visible")) {
+      closeSharedPanel(COMMUNITY_PANEL_NAME);
+      showToast(t("community.offline"), { duration: 2500 });
+    }
+  });
   listen(window, "online", handleBackOnline);
   lifecycle.registerCleanup(
     subscribeSharedPanelClosing(COMMUNITY_PANEL_NAME, handleCommunityPanelClosing),

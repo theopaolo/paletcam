@@ -1,3 +1,4 @@
+import { isOnline } from "../connectivity.js";
 export const COMMUNITY_SURFACE_NAME = "community";
 
 /**
@@ -8,6 +9,7 @@ export function createCommunityEntryController({
   communityButton,
   loadCommunityModule,
   onLoadError,
+  onOffline,
   onSurfaceOpening,
   onSurfaceOpenAbandoned,
 }) {
@@ -49,11 +51,19 @@ export function createCommunityEntryController({
   }
 
   async function runOpen() {
+    if (!isOnline()) {
+      onOffline?.();
+      return;
+    }
     onSurfaceOpening?.(COMMUNITY_SURFACE_NAME);
     let didOpen = false;
     try {
       const module = await getCommunityModule();
       if (!module) {
+        return;
+      }
+      if (!isOnline()) {
+        onOffline?.();
         return;
       }
       didOpen = (await module.openCommunityPanel()) === true;

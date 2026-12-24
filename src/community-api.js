@@ -1,3 +1,4 @@
+import { isOnline } from "./modules/connectivity.js";
 import { clientLog } from "./modules/client-log.js";
 import { getApiBaseUrl } from "./config.js";
 import { requestJson } from "./modules/http-request.js";
@@ -81,6 +82,9 @@ async function requestCommunityApi(
   path,
   { method = "GET", token = "", body = undefined, signal = undefined, idempotencyKey = "" } = {},
 ) {
+  if (!isOnline()) {
+    throw createApiError("Offline", { path, payload: { failureKind: "network" } });
+  }
   const requestUrl = buildApiUrl(path);
 
   const headers = new Headers({

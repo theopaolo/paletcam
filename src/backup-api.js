@@ -1,3 +1,4 @@
+import { isOnline } from "./modules/connectivity.js";
 import { getBackupApiBaseUrl } from "./config.js";
 
 export class BackupApiError extends Error {
@@ -103,6 +104,7 @@ async function backupRequest(
   },
 ) {
   for (let attempt = 0; ; attempt += 1) {
+    if (!isOnline()) throw new BackupApiError("Offline", { code: "network" });
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     activeRequestControllers.add(controller);

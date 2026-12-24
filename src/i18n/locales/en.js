@@ -296,6 +296,7 @@ const en = {
     "Paste the code you got when you created your backup to sync your palettes with this device.",
   "settings.backup.codeLabel": "Recovery code",
   "settings.backup.manage": "Manage backup",
+  "settings.backup.offline": "Offline. Sync will resume when you’re back online.",
   "settings.backup.statusOff": "Off",
   "settings.backup.statusOn": "On",
   "settings.backup.statusBusy": "Syncing…",

@@ -300,6 +300,8 @@ const fr = {
     "Utilisez le code affiché à la création de la sauvegarde pour synchroniser vos palettes sur cet appareil.",
   "settings.backup.codeLabel": "Code de récupération",
   "settings.backup.manage": "Gérer la sauvegarde",
+  "settings.backup.offline":
+    "Hors ligne. La synchronisation reprendra dès le retour de la connexion.",
   "settings.backup.statusOff": "Inactive",
   "settings.backup.statusOn": "Active",
   "settings.backup.statusBusy": "Synchronisation…",

@@ -165,13 +165,13 @@ export function createCommunityFeedController({
 
   /** Cancels in-flight requests, e.g. when the panel closes. */
   function cancelPending() {
+    // A refresh with existing cards still has a request in flight even
+    // though its status stays ready.
+    abortController?.abort();
+    requestId += 1;
     if (state.status === "loading" && state.items.length === 0) {
-      abortController?.abort();
-      requestId += 1;
       setState({ status: "idle" });
     } else if (state.isLoadingMore) {
-      abortController?.abort();
-      requestId += 1;
       setState({ isLoadingMore: false });
     }
   }

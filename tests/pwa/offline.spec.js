@@ -93,6 +93,91 @@ test("installs a bounded app shell without debug resources and reloads offline",
   await context.setOffline(false);
 });
 
+test("captures offline, survives a restart and syncs once when back online", async ({
+  page,
+  context,
+}) => {
+  await installSyntheticCamera(page);
+  const requests = [];
+  const uploads = [];
+  await context.route(/^https:\/\//, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const headers = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
+      "access-control-allow-headers": "*",
+    };
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers });
+    }
+    requests.push(path);
+    if (path === "/v1/manifest") {
+      return route.fulfill({
+        headers,
+        json: { manifest: { palettes: {}, assets: [], tombstones: {} } },
+      });
+    }
+    if (path.startsWith("/v1/palettes/")) {
+      uploads.push(request.postDataJSON());
+      return route.fulfill({ headers, json: { hash: "a".repeat(64) } });
+    }
+    if (path === "/api/v1/catches") {
+      return route.fulfill({ headers, json: { items: [], next_cursor: null } });
+    }
+    return route.fulfill({ headers, json: {} });
+  });
+
+  await page.goto("/");
+  await waitForControlledServiceWorker(page);
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "paletcam:backup:credentials:v1",
+      JSON.stringify({
+        accountId: "0123456789abcdef",
+        secret: "b".repeat(48),
+      }),
+    );
+  });
+  await context.setOffline(true);
+  requests.length = 0;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator(".btn-community-feed").click();
+  await expect(page.locator("toast-host")).toContainText(/offline|pas de connexion/i);
+  await expect(page.locator(".community-panel")).not.toHaveClass(/visible/);
+  await page.locator(".btn-open-settings").click();
+  await page.locator("#settingsTabData").click();
+  await expect(page.locator("#settingsBackupProgress")).toContainText(/offline|hors ligne/i);
+  await expect(page.locator("#settingsBackupNowButton")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".palette-lock-hint")).toHaveCount(4);
+  await page.locator(".btn-capture").click();
+  const pendingCount = () =>
+    page.evaluate(() => localStorage.getItem("paletcam:stats:pending:local_capture"));
+  await expect.poll(pendingCount).toBe("1");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator(".btn-view-collection").click();
+  await expect(page.locator("#collectionGrid .palette-card").first()).toBeVisible();
+  expect(requests).toEqual([]);
+
+  await context.setOffline(false);
+  await expect.poll(() => uploads.length).toBe(1);
+  await expect.poll(pendingCount).toBeNull();
+  expect(uploads[0].palette.colors).toHaveLength(4);
+  expect(uploads[0].assets).toHaveLength(1);
+  expect(requests.filter((path) => path.startsWith("/v1/assets/"))).toEqual([
+    `/v1/assets/${uploads[0].assets[0]}`,
+  ]);
+  expect(requests.filter((path) => path === "/api/v1/stats")).toHaveLength(1);
+  expect(requests).not.toContain("/api/v1/catches");
+  await page.keyboard.press("Escape");
+  await page.locator(".btn-community-feed").click();
+  await expect.poll(() => requests.includes("/api/v1/catches")).toBe(true);
+  await context.setOffline(true);
+  await expect(page.locator(".community-panel")).not.toHaveClass(/visible/);
+  await expect(page.locator(".btn-capture")).toBeEnabled();
+});
+
 test("activation removes only older Paletcam caches", async ({ page }) => {
   await page.goto("/");
   await waitForControlledServiceWorker(page);
