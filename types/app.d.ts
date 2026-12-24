@@ -196,7 +196,6 @@ interface AppSettings {
   communityColumns: Record<CollectionViewMode, number>;
   locale: "fr" | "en";
   performanceHudEnabled: boolean;
-  oneMoreColor: boolean;
   originBadgesEnabled: boolean;
   polaroidFooterLabel: string;
   /** ISO timestamp of the last successful palette export, or `null` before the first one. */
@@ -212,7 +211,6 @@ interface AppSettingsPatch {
   communityColumns?: Partial<Record<CollectionViewMode, number>>;
   locale?: "fr" | "en";
   performanceHudEnabled?: boolean;
-  oneMoreColor?: boolean;
   originBadgesEnabled?: boolean;
   polaroidFooterLabel?: string;
   lastBackupAt?: string | null;

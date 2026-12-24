@@ -90,13 +90,26 @@ function computeNeutralThreshold(candidates, totalMass) {
 // palette color, so a band doesn't flap between two similarly-clean grays
 // from one extraction to the next.
 const NEUTRAL_LOYALTY_WEIGHT = 0.02;
+// darkMassFloor: share of the frame the dark band (near-black, L < 0.34) must
+// hold to take a stripe. A black that covers a few percent of the frame is
+// shadow or outline, and it would push a real color out of a 3 to 5 stripe
+// palette. On the 50 corpus images at count 4, the default floor put a black
+// in 19 palettes; a third of the frame leaves 9, all scenes that are mostly
+// black. "neutrals" asks for dark and light anchors, so it keeps its low floor.
 const NEUTRAL_POLICIES = Object.freeze({
-  color: Object.freeze({ massFloor: 0.08, slotScale: 0.5 }),
-  balanced: Object.freeze({ massFloor: 0.05, slotScale: 1 }),
-  neutrals: Object.freeze({ massFloor: 0.03, slotScale: 1.35 }),
+  color: Object.freeze({ massFloor: 0.08, darkMassFloor: 0.35, slotScale: 0.5 }),
+  balanced: Object.freeze({ massFloor: 0.05, darkMassFloor: 0.35, slotScale: 1 }),
+  neutrals: Object.freeze({ massFloor: 0.03, darkMassFloor: 0.03, slotScale: 1.35 }),
 });
 
-function pickNeutralBands(neutralCandidates, slots, minBandMass, previousLabs, neutralBalance) {
+function pickNeutralBands(
+  neutralCandidates,
+  slots,
+  minBandMass,
+  minDarkBandMass,
+  previousLabs,
+  neutralBalance,
+) {
   if (slots <= 0 || neutralCandidates.length === 0) return [];
   const bands = [
     { key: "dark", lo: 0, hi: 0.34, items: [] },
@@ -108,7 +121,7 @@ function pickNeutralBands(neutralCandidates, slots, minBandMass, previousLabs, n
     band.items.push(cand);
   }
   const eligible = bands
-    .filter((band) => band.items.reduce((sum, c) => sum + c.mass, 0) >= minBandMass)
+    .filter((band) => totalMass(band) >= (band.key === "dark" ? minDarkBandMass : minBandMass))
     .sort((a, b) => totalMass(b) - totalMass(a));
   const ordered =
     neutralBalance === "neutrals" && slots >= 2
@@ -308,6 +321,7 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
     neutralCandidates,
     Math.max(0, requestedNeutral),
     minBandMass,
+    Math.max(1, totalMass * neutralPolicy.darkMassFloor),
     previousLabs,
     neutralBalance,
   );

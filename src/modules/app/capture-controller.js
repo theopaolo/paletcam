@@ -5,7 +5,7 @@ import { t } from "../../i18n.js";
 import { savePalette } from "../../palette-storage.js";
 import { drawFrameToCanvas, renderOutputSwatches } from "../camera-ui.js";
 import { createErrorToastOptions, reportAppError } from "../error-reporting.js";
-import { extractPaletteColors, removeDarkestColor } from "../palette-extraction.js";
+import { extractPaletteColors } from "../palette-extraction.js";
 import { showToast } from "../toast-ui.js";
 import { scheduleSavedPalettePreviewWarmup } from "../collection/palette-preview-persistence.js";
 import { recordOperationalMetric } from "../operational-metrics.js";
@@ -23,7 +23,7 @@ export function createCaptureController({
   photoOutputController,
   ralPreview,
   getCaptureMode,
-  getOneMoreColor,
+  getSwatchCount,
   getPaletteExtractionOptions,
   getShouldMirrorUserFacingCamera,
   now = () => performance.now(),
@@ -103,13 +103,10 @@ export function createCaptureController({
             imageData,
             frameWidth,
             frameHeight,
-            livePreviewController.getEffectiveSwatchCount(),
+            getSwatchCount(),
             getPaletteExtractionOptions(),
           );
-          const finalColors = getOneMoreColor()
-            ? removeDarkestColor(extractedPaletteColors)
-            : extractedPaletteColors;
-          paletteColors = finalColors.map((color) => ({ ...color }));
+          paletteColors = extractedPaletteColors.map((color) => ({ ...color }));
         }
       }
 

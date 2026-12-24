@@ -110,6 +110,28 @@ describe("selectPaletteHybrid", () => {
     expectPaletteCovers(neutralForward.colors, [BLACK, WHITE]);
   });
 
+  test("black takes a stripe only when it covers a large share of the frame", () => {
+    const quarterBlack = createBandedFrame([
+      ...Array(16).fill(BLACK),
+      ...Array(16).fill(RED),
+      ...Array(16).fill(BLUE),
+      ...Array(16).fill(YELLOW),
+    ]);
+    const halfBlack = createBandedFrame([
+      ...Array(32).fill(BLACK),
+      ...Array(16).fill(RED),
+      ...Array(16).fill(BLUE),
+    ]);
+
+    const withoutBlack = selectPaletteHybrid(quarterBlack, WIDTH, HEIGHT, 3);
+    const withBlack = selectPaletteHybrid(halfBlack, WIDTH, HEIGHT, 3);
+
+    expect(withoutBlack.neutralCount).toBe(0);
+    expectPaletteCovers(withoutBlack.colors, [RED, BLUE, YELLOW]);
+    expect(withBlack.neutralCount).toBe(1);
+    expectPaletteCovers(withBlack.colors, [BLACK, RED, BLUE]);
+  });
+
   test("returns an empty palette for degenerate input", () => {
     expect(selectPaletteHybrid(null, WIDTH, HEIGHT, 4).colors).toEqual([]);
     expect(selectPaletteHybrid(new Uint8ClampedArray(0), 0, 0, 4).colors).toEqual([]);

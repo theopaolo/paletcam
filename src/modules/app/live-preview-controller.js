@@ -5,7 +5,6 @@ import { createColorSmoother } from "../color-smoothing.js";
 import {
   extractPaletteColors,
   getDominantColor,
-  removeDarkestColor,
   renderPaletteBars,
 } from "../palette-extraction.js";
 import {
@@ -61,7 +60,6 @@ export function createLivePreviewController({
   visualEffects,
   getCurrentCaptureMode,
   getIsCaptureSavePending = () => false,
-  getOneMoreColor,
   getOriginBadgesEnabled = () => true,
   getMedianCutExtractionSettings,
   getHybridSettings,
@@ -381,10 +379,6 @@ export function createLivePreviewController({
     ralPreview.reset();
   }
 
-  function getEffectiveSwatchCount() {
-    return getSwatchCount() + (getOneMoreColor() ? 1 : 0);
-  }
-
   // Smoothed display colors lose the quantizer's `population`; recover each
   // color's density from its nearest raw extracted color so saved palettes
   // keep the data behind the verso's density stripes.
@@ -444,7 +438,7 @@ export function createLivePreviewController({
                   mirror: frame.mirror,
                   width: frame.width,
                   height: frame.height,
-                  swatchCount: getEffectiveSwatchCount(),
+                  swatchCount: getSwatchCount(),
                   medianCutSettings: getMedianCutExtractionSettings(),
                   hybridSettings: getHybridSettings(),
                   frozenEntries: frozenPins.getEntries(),
@@ -585,7 +579,7 @@ export function createLivePreviewController({
             imageData: frameImageData,
             width: analysisWidth,
             height: analysisHeight,
-            swatchCount: getEffectiveSwatchCount(),
+            swatchCount: getSwatchCount(),
             medianCutSettings: getMedianCutExtractionSettings(),
             hybridSettings: getHybridSettings(),
             frozenEntries: frozenPins.getEntries(),
@@ -609,8 +603,7 @@ export function createLivePreviewController({
         scaleEasingFactor(PREVIEW_SMOOTHING_FACTOR, frameStartTime - lastSmoothedFrameAt),
       );
       lastSmoothedFrameAt = frameStartTime;
-      const liveColors = getOneMoreColor() ? removeDarkestColor(smoothedColors) : smoothedColors;
-      const displayColors = frozenPins.applyToColors(liveColors);
+      const displayColors = frozenPins.applyToColors(smoothedColors);
 
       updateOriginMarkers(displayColors);
 
@@ -668,7 +661,6 @@ export function createLivePreviewController({
     drawCurrentFrameToAnalysisCanvas,
     getCameraFrameSourceRect,
     getCapturePaletteColors,
-    getEffectiveSwatchCount,
     getFrameContext: () => frameContext,
     getFrameHeight: () => frameAcquisition.getDimensions().frameHeight,
     getFrameWidth: () => frameAcquisition.getDimensions().frameWidth,

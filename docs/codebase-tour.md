@@ -119,7 +119,7 @@ iOS Safari video rendering problems. It also explains the
 `<body>`.
 
 **Settings.** `src/app-settings.js` holds a single normalized settings object
-(locale, collection view and zoom, the one-more-color and pins switches, all
+(locale, collection view and zoom, the pins switch, all
 the algorithm tunings). Any module can call `updateAppSettings(patch)`. The
 store normalizes and clamps the patch, persists it to localStorage and
 notifies subscribers. `app.js` subscribes with `applyAppSettings()` and pushes
@@ -177,8 +177,7 @@ Here are the performance tricks, in order of impact:
 
 After each extraction, `extractionPipeline.getSnapshot()` holds `colors` (raw
 quantizer output) and `origins` (where each color lives in the frame). The
-colors then go through smoothing (`color-smoothing.js`, factor 0.16), the
-optional `removeDarkestColor` step (the "one more color" setting) and the
+colors then go through smoothing (`color-smoothing.js`, factor 0.16) and the
 frozen-pin overlay (`frozenPins.applyToColors()`). The result is
 `displayColors`, which you see as bars.
 

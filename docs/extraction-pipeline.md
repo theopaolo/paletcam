@@ -82,7 +82,7 @@ flowchart TD
 
     subgraph MAIN["Main thread: live-preview-controller.js"]
         SMOOTH["Stage 4: Temporal smoother<br/>color-smoothing.js<br/>align → rolling average → deadband → lerp (OKLab)"]
-        DROP["drop the darkest extra color,<br/>apply frozen pins"]
+        DROP["apply frozen pins"]
         RENDER["renderPaletteBars<br/>palette-extraction.js"]
         SMOOTH --> DROP --> RENDER
     end
@@ -234,7 +234,7 @@ The user picks one of three **neutral balance** policies (`neutralBalance`, `NEU
 
 The slot budget starts from `neutralFraction` = neutral mass / total mass. The requested number of neutral slots is `round(swatchCount × neutralFraction × slotScale)`, capped at `min(swatchCount − 1, 3)` so neutrals can't crowd out all color. The exception is a scene with no chromatic candidates at all, where neutrals get every slot. The policy's extra rule applies after the cap.
 
-`pickNeutralBands` splits the neutral candidates by lightness into three bands: **dark** (L < 0.34), **mid** (0.34–0.66) and **light** (≥ 0.66). They correspond to the black, grey and white a designer would pull. A band earns a slot only if it holds at least the policy's mass floor (`minBandMass`, 5% of total pixel mass under Balanced). That floor removes the invisible anti-aliasing greys that every image contains. The pass then takes bands in order of mass, heaviest first, until the budget is used up. Under Neutrals with 2 or more slots, dark and light come before mid, so the palette gets a black and a white before a grey.
+`pickNeutralBands` splits the neutral candidates by lightness into three bands: **dark** (L < 0.34), **mid** (0.34–0.66) and **light** (≥ 0.66). They correspond to the black, grey and white a designer would pull. A band earns a slot only if it holds at least the policy's mass floor (`minBandMass`, 5% of total pixel mass under Balanced). That floor removes the invisible anti-aliasing greys that every image contains. The dark band has a higher floor under Color and Balanced (`darkMassFloor`, 35%): a black that covers less than about a third of the frame is shadow or outline, and it would push a real color out of a short palette. Neutrals keeps its 3% floor for the dark band, since it asks for a black anchor. The pass then takes bands in order of mass, heaviest first, until the budget is used up. Under Neutrals with 2 or more slots, dark and light come before mid, so the palette gets a black and a white before a grey.
 
 Within each winning band, the pass picks the cleanest candidate as the band's exemplar. Cleanest means the lowest chroma, minus a small loyalty bonus (`chroma − 0.02 × loyalty`, §5.6) that keeps the band from flapping between two similarly clean greys across frames. Under Neutrals the cost also adds `0.04 × L` in the dark band and `0.04 × (1 − L)` in the light band, which favors the deepest black and the brightest white. This is the reverse of the chromatic pass: chromatic picks maximize chroma and neutral picks minimize it, because a neutral has to look convincingly neutral.
 
@@ -405,12 +405,12 @@ sequenceDiagram
     W-->>LPC: colors + origins + frozenPresence + durationMs
     LPC->>LPC: lastExtractedColors = colors (raw, feeds next loyalty)
     LPC->>CS: smooth(lastExtractedColors, 0.16) per rAF
-    CS-->>LPC: smoothed → drop darkest → frozen pins → renderPaletteBars
+    CS-->>LPC: smoothed → frozen pins → renderPaletteBars
 ```
 
 `extractPaletteColors` (`palette-extraction.js`) applies the pool-size and pixel-budget defaults (55 and 46 000) and calls `selectPaletteHybrid` directly. The worker also computes swatch **origins**, which say where in the frame each color lives, for the origin badges. It computes **frozen presence** too, which says whether a pinned color still exists in view. Both are outside this doc's scope, but they ride the same message.
 
-The controller asks for one color more than the user's count (`getEffectiveSwatchCount`, since `oneMoreColor` is forced on in `loadSettings()`). After smoothing, `removeDarkestColor` drops the darkest one, and frozen pins replace their slots. At count 1 this pipeline does not run. Single color mode instead samples a small patch under a center crosshair 10 times a second (`readCenterColor`).
+The controller asks for exactly the user's count. After smoothing, frozen pins replace their slots. At count 1 this pipeline does not run. Single color mode instead samples a small patch under a center crosshair 10 times a second (`readCenterColor`).
 
 Where the browser allows it (`canReadFramesOffThread`, which excludes the iOS canvas-preview path), the controller grabs a 320×240 `ImageBitmap` with `createImageBitmap` and transfers it. The worker draws it to an `OffscreenCanvas` and reads the pixels there, so the main thread does not block on a GPU readback. Otherwise the controller reads the analysis canvas itself and transfers the RGBA buffer, or extracts synchronously when the worker is unavailable. Either way `selectPaletteHybrid` packs a fresh buffer, which is why the quantizer is allowed to mutate it: during histogramming it overwrites pixels with their 15-bit codes. Pass a copy if you ever reuse a packed buffer. `extraction-trace.js` packs its own buffer for the scatter and lets `selectPaletteHybrid` pack another.
 

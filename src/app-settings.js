@@ -97,7 +97,6 @@ const DEFAULT_SETTINGS = Object.freeze({
   communityColumns: normalizeCollectionColumns(null, "min"),
   locale: "fr",
   performanceHudEnabled: false,
-  oneMoreColor: true,
   originBadgesEnabled: true,
   polaroidFooterLabel: DEFAULT_POLAROID_FOOTER_LABEL,
   lastBackupAt: null,
@@ -201,7 +200,6 @@ function normalizeSettings(candidate) {
     communityColumns: normalizeCollectionColumns(candidate?.communityColumns, "min"),
     locale: normalizeLocale(candidate?.locale),
     performanceHudEnabled: Boolean(candidate?.performanceHudEnabled),
-    oneMoreColor: Boolean(candidate?.oneMoreColor),
     originBadgesEnabled: Boolean(candidate?.originBadgesEnabled),
     polaroidFooterLabel: normalizePolaroidFooterLabel(candidate?.polaroidFooterLabel),
     lastBackupAt: normalizeLastBackupAt(candidate?.lastBackupAt),
@@ -247,7 +245,6 @@ function loadSettings() {
       ...DEFAULT_SETTINGS.medianCut,
       ...(storedSettings?.medianCut ?? {}),
     },
-    oneMoreColor: DEFAULT_SETTINGS.oneMoreColor,
     // Ignore retired selector sliders persisted by older builds. Tone and the
     // discrete neutral policy remain user-facing.
     hybrid: {

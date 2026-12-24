@@ -269,16 +269,15 @@ describe("app-settings hybrid", () => {
 });
 
 describe("app-settings legacy overrides", () => {
-  test("keeps stored analysis tuning while ignoring the removed oneMoreColor override", async () => {
+  test("keeps stored analysis tuning and drops the removed oneMoreColor setting", async () => {
     const { module } = await loadAppSettingsModule({
       oneMoreColor: false,
       medianCut: { quantizedPoolSize: 24, maxQuantizerPixels: 40000 },
     });
 
     const settings = module.getAppSettings();
-    const defaults = module.getDefaultAppSettings();
 
-    expect(settings.oneMoreColor).toBe(defaults.oneMoreColor);
+    expect(settings).not.toHaveProperty("oneMoreColor");
     expect(settings.medianCut).toEqual({ quantizedPoolSize: 24, maxQuantizerPixels: 40000 });
   });
 

@@ -124,7 +124,6 @@ if (shouldUseCanvasPreview) {
 
 let swatchCount = Number(swatchCountDrum?.dataset.value) || 4;
 let currentCaptureMode = "palette";
-let oneMoreColor = Boolean(getAppSettings().oneMoreColor);
 let originBadgesEnabled = Boolean(getAppSettings().originBadgesEnabled);
 let medianCutExtractionSettings = { ...getAppSettings().medianCut };
 let hybridSettings = { ...getAppSettings().hybrid };
@@ -349,7 +348,6 @@ function syncCaptureMode(mode) {
 function applyAppSettings({
   locale,
   performanceHudEnabled,
-  oneMoreColor: nextOneMoreColor,
   originBadgesEnabled: nextOriginBadgesEnabled,
   medianCut,
   hybrid,
@@ -365,11 +363,9 @@ function applyAppSettings({
   const nextCaptureMode = getCaptureModeForCount(swatchCount);
   const extractionChanged =
     nextCaptureMode !== currentCaptureMode ||
-    Boolean(nextOneMoreColor) !== oneMoreColor ||
     JSON.stringify(medianCut) !== JSON.stringify(medianCutExtractionSettings) ||
     JSON.stringify(hybrid) !== JSON.stringify(hybridSettings);
 
-  oneMoreColor = Boolean(nextOneMoreColor);
   const pinsChanged = originBadgesEnabled !== Boolean(nextOriginBadgesEnabled);
   originBadgesEnabled = Boolean(nextOriginBadgesEnabled);
   pinsKey?.setAttribute("aria-pressed", String(originBadgesEnabled));
@@ -491,7 +487,6 @@ livePreviewController = createLivePreviewController({
   getCurrentCaptureMode: () => currentCaptureMode,
   getIsCaptureSavePending: () => Boolean(captureController?.isSavePending()),
   getMedianCutExtractionSettings: () => medianCutExtractionSettings,
-  getOneMoreColor: () => oneMoreColor,
   getOriginBadgesEnabled: () => originBadgesEnabled,
   getHybridSettings: () => hybridSettings,
   getShouldMirrorUserFacingCamera: shouldMirrorUserFacingCamera,
@@ -514,7 +509,7 @@ captureController = createCaptureController({
   photoOutputController,
   ralPreview,
   getCaptureMode: () => currentCaptureMode,
-  getOneMoreColor: () => oneMoreColor,
+  getSwatchCount: () => swatchCount,
   getPaletteExtractionOptions,
   getShouldMirrorUserFacingCamera: shouldMirrorUserFacingCamera,
 });
