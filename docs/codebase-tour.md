@@ -288,11 +288,14 @@ two *watchdogs* that decide when pins release themselves:
    The comment in the file records the calibration: static-scene noise
    measures ≈ 8, and a full scene change measures ≈ 100.
 2. **Per-pin presence watchdog** (`processPresence`). The worker measures
-   what fraction of frame pixels still match each frozen color. If a pinned
-   color's pixels vanish (you covered the object or walked away), that one
-   pin releases after 2 consecutive misses. The threshold is *adaptive*: it
-   is 25% of the best presence that pin ever measured, clamped. A small vivid
-   object is therefore judged against its own normal.
+   what fraction of sampled pixels still match each frozen color. The
+   threshold is 25% of the best presence that pin ever measured, clamped
+   between 0.05% and 0.4%. Tiny accents can fall between samples, so a
+   fresh raw swatch within the smoother's deadband also counts as a match.
+   A tap during a transition can freeze a blend. Until the first match,
+   the pin gets one smoothing window (5 extractions) before it releases.
+   Once confirmed, it releases after 2 consecutive misses. Scene changes
+   still release pins independently.
 
 ### The presentation side
 

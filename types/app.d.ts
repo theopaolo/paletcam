@@ -651,6 +651,7 @@ interface FrozenPinStore {
   checkSceneChange(colors: RgbColor[]): Array<{ slot: number; entry: FrozenPinEntry }>;
   processPresence(
     presence: Array<{ slot: number; presence: number }>,
+    rawColors?: RgbColor[],
   ): Array<{ slot: number; entry: FrozenPinEntry }>;
   reset(): void;
 }

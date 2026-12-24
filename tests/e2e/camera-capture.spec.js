@@ -43,6 +43,33 @@ test.beforeEach(async ({ page }) => {
   await installSyntheticCamera(page);
 });
 
+test("Pins toggles the locks on a steady feed and a stripe toggles only its own lock", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const hints = page.locator(".palette-lock-hint");
+  const pins = page.locator("#pinsKey");
+  const tray = page.locator(".btn-config");
+  await expect(hints).toHaveCount(4);
+  await tray.click();
+  await pins.click();
+  await expect(pins).toHaveAttribute("aria-pressed", "false");
+  await expect(hints).toHaveCount(0);
+  await pins.click();
+  await expect(hints).toHaveCount(4);
+  await tray.click();
+
+  const stripe = hints.nth(1);
+  const palette = page.locator("#canvas-palette");
+  const width = await palette.evaluate((canvas) => canvas.clientWidth);
+  const tapStripe = () => palette.click({ position: { x: (width * 3) / 8, y: 30 } });
+  await tapStripe();
+  await expect(stripe).toHaveClass(/is-locked/);
+  await expect(page.locator(".palette-lock-hint.is-locked")).toHaveCount(1);
+  await tapStripe();
+  await expect(stripe).not.toHaveClass(/is-locked/);
+});
+
 test("captures a synthetic camera frame and persists its palette with photo", async ({
   page,
 }, testInfo) => {

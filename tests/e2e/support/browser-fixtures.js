@@ -241,6 +241,8 @@ export async function installSyntheticCamera(page) {
           mediaState.set(this, item);
         },
       },
+    });
+    Object.defineProperties(HTMLVideoElement.prototype, {
       videoHeight: { configurable: true, get: () => 480 },
       videoWidth: { configurable: true, get: () => 640 },
     });

@@ -370,6 +370,7 @@ function applyAppSettings({
     JSON.stringify(hybrid) !== JSON.stringify(hybridSettings);
 
   oneMoreColor = Boolean(nextOneMoreColor);
+  const pinsChanged = originBadgesEnabled !== Boolean(nextOriginBadgesEnabled);
   originBadgesEnabled = Boolean(nextOriginBadgesEnabled);
   pinsKey?.setAttribute("aria-pressed", String(originBadgesEnabled));
   performanceHud.setEnabled(performanceHudEnabled);
@@ -377,6 +378,8 @@ function applyAppSettings({
   hybridSettings = { ...hybrid };
   if (extractionChanged) {
     syncCaptureMode(nextCaptureMode);
+  } else if (pinsChanged) {
+    livePreviewController?.syncPinsSetting();
   }
 }
 

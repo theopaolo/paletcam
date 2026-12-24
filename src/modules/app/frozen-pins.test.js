@@ -124,6 +124,33 @@ describe("scene-change watchdog", () => {
 });
 
 describe("presence watchdog", () => {
+  test("a tap mid-transition keeps the displayed blend through one smoothing window", () => {
+    const blend = { r: 120, g: 35, b: 115 };
+    store.freeze(0, blend, null, SCENE);
+    const missed = [{ slot: 0, presence: 0 }];
+    for (let i = 0; i < 4; i += 1) {
+      expect(store.processPresence(missed, SCENE)).toEqual([]);
+      expect(store.applyToColors(SCENE)[0]).toEqual(blend);
+    }
+    expect(store.processPresence(missed, SCENE).map((pin) => pin.slot)).toEqual([0]);
+  });
+
+  test("a sparse color still extracted from the frame survives missed pixel samples", () => {
+    store.freeze(0, RED, null, SCENE);
+    const missed = [{ slot: 0, presence: 0 }];
+    const nearRed = { r: 216, g: 32, b: 32 };
+    expect(store.processPresence(missed, [BLUE])).toEqual([]);
+    expect(store.processPresence(missed, [BLUE, RED])).toEqual([]);
+    for (let i = 0; i < 6; i += 1) {
+      expect(store.processPresence(missed, [nearRed, BLUE])).toEqual([]);
+    }
+    expect(store.has(0)).toBe(true);
+
+    // A real disappearance still releases after two consecutive misses.
+    expect(store.processPresence(missed, [BLUE])).toEqual([]);
+    expect(store.processPresence(missed, [BLUE]).map((pin) => pin.slot)).toEqual([0]);
+  });
+
   test("releases a pin only after consecutive below-threshold extractions", () => {
     store.freeze(0, RED, null, SCENE);
 

@@ -196,16 +196,19 @@ export function createLivePreviewController({
     syncSwatchLockHints(lastVisiblePaletteColors);
   }
 
-  function clearFrozenSlots({ animate = false } = {}) {
-    const released = frozenPins.releaseAll();
-    handleReleasedPins(released, { animate });
-    if (animate && released.length > 0) {
-      triggerHaptic(HAPTIC_SCENE_RELEASE_PATTERN);
+  // The palette can stay inside the smoothing deadband indefinitely. Update
+  // the locks on the setting change even when no swatch needs repainting.
+  function syncPinsSetting() {
+    if (!getOriginBadgesEnabled()) {
+      clearOriginMarkers();
+      frozenPins.reset();
+      lastPaintedColors = null;
     }
+    syncSwatchLockHints(lastVisiblePaletteColors);
   }
 
-  function processFrozenPresence(presenceEntries) {
-    const released = frozenPins.processPresence(presenceEntries);
+  function processFrozenPresence(presenceEntries, rawColors) {
+    const released = frozenPins.processPresence(presenceEntries, rawColors);
     handleReleasedPins(released, { animate: true });
     if (released.length > 0) {
       triggerHaptic(HAPTIC_SCENE_RELEASE_PATTERN);
@@ -222,7 +225,7 @@ export function createLivePreviewController({
 
   function applyExtractionResult({ colors, frozenPresence }) {
     checkFrozenSceneChange(colors);
-    processFrozenPresence(frozenPresence);
+    processFrozenPresence(frozenPresence, colors);
   }
 
   function canToggleFreeze() {
@@ -352,12 +355,6 @@ export function createLivePreviewController({
     }
 
     if (!getOriginBadgesEnabled()) {
-      if (originMarkerModel.hasActivity()) {
-        clearOriginMarkers();
-      }
-      if (frozenPins.size() > 0) {
-        clearFrozenSlots();
-      }
       return;
     }
 
@@ -699,6 +696,7 @@ export function createLivePreviewController({
     setStreaming(nextIsStreaming) {
       isStreaming = Boolean(nextIsStreaming);
     },
+    syncPinsSetting,
     toggleOriginFreezeAt,
     togglePaletteSwatchFreezeAt,
     updateCachedDimensions,

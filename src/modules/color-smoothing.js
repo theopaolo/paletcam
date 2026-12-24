@@ -14,13 +14,23 @@ const SETTLE_DISTANCE = 0.01;
 const SETTLE_DISTANCE_SQUARED = SETTLE_DISTANCE * SETTLE_DISTANCE;
 // Extractions arrive ~5x/second (time-based cadence), so a deeper rolling
 // average covers ~1s of history and filters sensor noise without visible lag.
-const ACCUMULATOR_MAX_SIZE = 5;
+export const ACCUMULATOR_MAX_SIZE = 5;
 
 function labDistanceSquared(labA, labB) {
   const dL = labA.L - labB.L;
   const dA = labA.a - labB.a;
   const dB = labA.b - labB.b;
   return dL * dL + dA * dA + dB * dB;
+}
+
+/** Would the live smoother hold this swatch at rest? */
+export function isWithinColorDeadband(color, candidate) {
+  return (
+    labDistanceSquared(
+      rgbToOklab(color.r, color.g, color.b),
+      rgbToOklab(candidate.r, candidate.g, candidate.b),
+    ) < COLOR_DISTANCE_THRESHOLD_SQUARED
+  );
 }
 
 // Reorder `incoming` so each slot best matches the corresponding slot in

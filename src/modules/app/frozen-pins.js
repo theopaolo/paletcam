@@ -1,4 +1,5 @@
 import { findNearestColor } from "../color-math.js";
+import { ACCUMULATOR_MAX_SIZE, isWithinColorDeadband } from "../color-smoothing.js";
 
 /**
  * State machine for frozen palette pins: which swatch slots are pinned to a
@@ -80,20 +81,26 @@ export function createFrozenPinStore() {
    * Per-pin presence watchdog: releases a pin once its matching pixels have
    * been absent from the frame for consecutive extractions.
    * @param {Array<{ slot: number, presence: number }>} presenceEntries
+   * @param {RgbColor[]} rawColors Fresh extraction, before smoothing or pin overlays.
    */
-  function processPresence(presenceEntries) {
+  function processPresence(presenceEntries, rawColors = []) {
     if (!Array.isArray(presenceEntries) || presenceEntries.length === 0) {
       return [];
     }
 
     const released = [];
     for (const { slot, presence } of presenceEntries) {
-      if (!pins.has(slot)) {
+      const pin = pins.get(slot);
+      if (!pin) {
         presenceBreaches.delete(slot);
         continue;
       }
 
-      const state = presenceBreaches.get(slot) ?? { maxPresence: 0, breachCount: 0 };
+      const state = presenceBreaches.get(slot) ?? {
+        maxPresence: 0,
+        breachCount: 0,
+        confirmed: false,
+      };
       state.maxPresence = Math.max(state.maxPresence, presence);
 
       const releaseThreshold = Math.min(
@@ -101,14 +108,23 @@ export function createFrozenPinStore() {
         Math.max(PRESENCE_MIN_THRESHOLD, state.maxPresence * PRESENCE_BASELINE_RATIO),
       );
 
-      if (presence < releaseThreshold) {
+      // The sparse presence scan can miss a tiny accent the quantizer still sees.
+      // Check all raw slots because the smoother reorders them before display.
+      if (
+        presence >= releaseThreshold ||
+        rawColors.some((color) => isWithinColorDeadband(pin.color, color))
+      ) {
+        state.confirmed = true;
+        state.breachCount = 0;
+      } else {
+        // A stripe tapped mid-blend can lag the camera by one smoothing window.
+        // Once seen, a real disappearance still takes only two misses.
+        const limit = state.confirmed ? PRESENCE_BREACH_LIMIT : ACCUMULATOR_MAX_SIZE;
         state.breachCount += 1;
-        if (state.breachCount >= PRESENCE_BREACH_LIMIT) {
+        if (state.breachCount >= limit) {
           released.push(...release(slot));
           continue;
         }
-      } else {
-        state.breachCount = 0;
       }
       presenceBreaches.set(slot, state);
     }
