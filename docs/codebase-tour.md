@@ -95,12 +95,17 @@ It composes these controllers, all in `src/modules/` and `src/modules/app/`:
   flying into the thumbnail).
 - The footer controls, described below.
 
-**The footer.** Several footer variants still ship side by side.
-`src/modules/footer-lab.js` stores which shutter face, count control, tuning
-panel and look control a device uses (localStorage `paletcam.footerLab.v2`).
-Its switches render only in debug builds, so production runs the defaults:
-flat iris, the count as a sideways drum in the tray, the drums panel, the
-prism look. `applyFooterLab()` in `app.js` builds the matching count control
+**The footer.** `src/modules/footer-lab.js` names the footer accepted after
+the preprod tests: flat iris, the count as a sideways drum in the tray, the
+drums panel, the prism look. The switches that picked between variants are
+gone. The code of the other variants still ships and can be deleted.
+
+**The selector lab.** `src/modules/selector-lab.js` holds the selector rules
+under test on preprod (localStorage `paletcam:selector-lab:v1`): the share of
+the frame a black needs, whether that rule also covers dark tinted colors,
+and how a pinned color blocks live stripes. Its switches render at the foot
+of the guide in debug builds only, and `getLiveHybridSettings()` in `app.js`
+adds its picks to each extraction. `applyFooterLab()` in `app.js` builds the matching count control
 from `count-controls-ui.js` (dial, ADJ lever, shutter slide or tray
 scroller). The count stops are `SWATCH_COUNT_STOPS = [1, 3, 4, 5, 6, 7]`.
 `iris-shutter.js` paints the live palette on the shutter as aperture blades.
@@ -325,7 +330,7 @@ Every key is namespaced and versioned. Here is the full inventory:
 | `paletcam:stats:pending:local_capture` | `capture-stat-service.js` | Count of captures not yet reported |
 | `paletcam:performance-hud-position:v1` | `performance-hud.js` | Where you dragged the HUD |
 | `paletcam:grid:v1` | `camera-grid-ui.js` | Grid overlay on/off |
-| `paletcam.footerLab.v2` | `footer-lab.js` | Footer variants picked in the debug lab |
+| `paletcam:selector-lab:v1` | `selector-lab.js` | Selector rules picked in the debug lab |
 | `pwa-install-dismissed` | `pwa-install.js` | You closed the install toast |
 
 Two more keys live in sessionStorage: `paletcam:telemetry-correlation:v1`

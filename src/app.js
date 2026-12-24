@@ -15,7 +15,8 @@ import {
   createShutterSlideUi,
   createTrayScrollerUi,
 } from "./modules/count-controls-ui.js";
-import { getFooterLab, subscribeFooterLab } from "./modules/footer-lab.js";
+import { getFooterLab } from "./modules/footer-lab.js";
+import { getSelectorLabOverrides } from "./modules/selector-lab.js";
 import { createIrisShutter } from "./modules/iris-shutter.js";
 import { bindTuneTray } from "./modules/tune-tray.js";
 import {
@@ -129,7 +130,6 @@ let medianCutExtractionSettings = { ...getAppSettings().medianCut };
 let hybridSettings = { ...getAppSettings().hybrid };
 let lastCameraViewportLayout = null;
 let unsubscribeFromAppSettings = () => {};
-let unsubscribeFromFooterLab = () => {};
 /** @type {ReturnType<typeof bindTuneTray>} */
 let tuneTrayControl = { beginDrag() {}, destroy() {} };
 let unsubscribeFromDatabaseLifecycle = () => {};
@@ -308,10 +308,15 @@ viewportHeightController = createViewportHeightController({
   },
 });
 
+/** The user's tuning, plus the preprod selector lab's picks (none in production). */
+function getLiveHybridSettings() {
+  return { ...hybridSettings, ...getSelectorLabOverrides() };
+}
+
 function getPaletteExtractionOptions() {
   return {
     medianCut: { ...medianCutExtractionSettings },
-    hybrid: { ...hybridSettings },
+    hybrid: getLiveHybridSettings(),
   };
 }
 
@@ -488,7 +493,7 @@ livePreviewController = createLivePreviewController({
   getIsCaptureSavePending: () => Boolean(captureController?.isSavePending()),
   getMedianCutExtractionSettings: () => medianCutExtractionSettings,
   getOriginBadgesEnabled: () => originBadgesEnabled,
-  getHybridSettings: () => hybridSettings,
+  getHybridSettings: getLiveHybridSettings,
   getShouldMirrorUserFacingCamera: shouldMirrorUserFacingCamera,
   getSwatchCount: () => swatchCount,
   shouldUseCanvasPreview,
@@ -714,7 +719,6 @@ function initializeApp() {
   tuneTrayControl = bindTuneTray({ tray: tuneTray });
   swatchCountDrumUi.initialize(swatchCount);
   applyFooterLab(getFooterLab());
-  unsubscribeFromFooterLab = subscribeFooterLab(applyFooterLab);
   cameraLifecycleController?.syncActionAvailability();
   clearPhotoOutput();
   renderOutputSwatches(outputPalette, []);
@@ -827,8 +831,6 @@ function destroyApp() {
   countControl?.destroy();
   countControl = null;
   irisShutter.destroy();
-  unsubscribeFromFooterLab();
-  unsubscribeFromFooterLab = () => {};
   zoomUi?.destroy?.();
   exposureUi?.destroy?.();
   gridUi?.destroy?.();

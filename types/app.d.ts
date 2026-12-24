@@ -341,6 +341,9 @@ interface PaletteExtractionResult {
 interface HybridExtractionSettings extends Partial<HybridSettings> {
   previousColors?: RgbColor[];
   pinnedColors?: RgbColor[];
+  darkMassFloor?: number;
+  darkGuardScope?: string;
+  pinBlock?: string;
 }
 
 interface PaletteExtractionOptions {

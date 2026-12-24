@@ -86,6 +86,8 @@ function computeNeutralThreshold(candidates, totalMass) {
   return Math.min(0.06, baseThreshold);
 }
 
+const DARK_BAND_EDGE = 0.34;
+
 // A pin counts as seen when the candidates within its radius hold this share
 // of the frame: the same floor as the pixel presence scan (frozen-pins.js).
 const PINNED_SEEN_MASS_SHARE = 0.0005;
@@ -117,8 +119,8 @@ function pickNeutralBands(
 ) {
   if (slots <= 0 || neutralCandidates.length === 0) return [];
   const bands = [
-    { key: "dark", lo: 0, hi: 0.34, items: [] },
-    { key: "mid", lo: 0.34, hi: 0.66, items: [] },
+    { key: "dark", lo: 0, hi: DARK_BAND_EDGE, items: [] },
+    { key: "mid", lo: DARK_BAND_EDGE, hi: 0.66, items: [] },
     { key: "light", lo: 0.66, hi: 1.01, items: [] },
   ];
   for (const cand of neutralCandidates) {
@@ -206,7 +208,8 @@ function greedySelectChromatic(
     for (let i = 0; i < available.length; i += 1) {
       const candidate = available[i];
       if (picked.some((p) => blendedDist(p, candidate) < radius)) continue;
-      if (picked.some((p) => hueGap(p.hue, candidate.hue) * 180 < hueRadiusDeg)) continue;
+      if (picked.some((p) => !p.noWedge && hueGap(p.hue, candidate.hue) * 180 < hueRadiusDeg))
+        continue;
       const hueSpread = picked.length
         ? Math.min(...picked.map((p) => hueGap(p.hue, candidate.hue)))
         : 0;
@@ -303,6 +306,17 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
     // holds, so the selector fills only the other stripes and keeps those
     // away from them. Without this a pinned red comes back in a live stripe.
     pinnedColors = [],
+    // The three below are set only by the preprod selector lab
+    // (selector-lab.js). Production leaves them at these defaults.
+    // "off": pins do not steer the selection. "radius": no live pick within a
+    // pin's radius. "hue": that, and none in its hue wedge.
+    pinBlock = "hue",
+    // Overrides the policy's darkMassFloor when it is a number.
+    darkMassFloor,
+    // "neutral": the floor guards near-blacks. "all": it guards every dark
+    // color (L under the dark band edge), tinted ones included, on their
+    // combined share of the frame.
+    darkGuardScope = "neutral",
     // `srgb` exists only so the debug harness can replay the superseded
     // pipeline exactly. The production default remains perceptual throughout.
     colorMath = "oklab",
@@ -320,13 +334,31 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
   const pins = (Array.isArray(pinnedColors) ? pinnedColors : [])
     .filter((color) => color && Number.isFinite(color.r))
     .slice(0, swatchCount);
-  const liveCount = swatchCount - pins.length;
+  const blockingPins = pinBlock === "off" ? [] : pins;
+  const liveCount = swatchCount - blockingPins.length;
 
   const totalMass = candidates.reduce((sum, c) => sum + c.mass, 0);
   const neutralThreshold = computeNeutralThreshold(candidates, totalMass);
 
   const neutralCandidates = candidates.filter((c) => c.c < neutralThreshold);
-  const chromaticCandidates = candidates.filter((c) => c.c >= neutralThreshold);
+  let chromaticCandidates = candidates.filter((c) => c.c >= neutralThreshold);
+  const neutralPolicy = NEUTRAL_POLICIES[neutralBalance] ?? NEUTRAL_POLICIES.balanced;
+
+  const darkFloorMass =
+    totalMass * (Number.isFinite(darkMassFloor) ? darkMassFloor : neutralPolicy.darkMassFloor);
+  let darkBandFloorMass = darkFloorMass;
+  if (darkGuardScope === "all") {
+    const isDark = (c) => c.L < DARK_BAND_EDGE;
+    const darkMass = candidates.reduce((sum, c) => (isDark(c) ? sum + c.mass : sum), 0);
+    const darkAllowed = darkMass >= darkFloorMass;
+    // The darks pass or fail together, so the black band follows the verdict.
+    darkBandFloorMass = darkAllowed ? 0 : Number.POSITIVE_INFINITY;
+    const withoutDarks = chromaticCandidates.filter((c) => !isDark(c));
+    // A frame that is nearly all dark keeps its darks: there is nothing else.
+    if (!darkAllowed && withoutDarks.length + neutralCandidates.length >= swatchCount) {
+      chromaticCandidates = withoutDarks;
+    }
+  }
 
   const neutralFraction = neutralCandidates.reduce((sum, c) => sum + c.mass, 0) / totalMass;
   const pinnedAnchors = pins.map((color) => {
@@ -339,13 +371,14 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
       L: lab.L,
       hue: hue < 0 ? hue + 360 : hue,
       isNeutral: Math.hypot(lab.a, lab.b) < neutralThreshold,
+      noWedge: pinBlock === "radius",
     };
   });
-  const pinnedNeutrals = pinnedAnchors.filter((pin) => pin.isNeutral);
-  const pinnedChromatics = pinnedAnchors.filter((pin) => !pin.isNeutral);
+  const blockingAnchors = pinBlock === "off" ? [] : pinnedAnchors;
+  const pinnedNeutrals = blockingAnchors.filter((pin) => pin.isNeutral);
+  const pinnedChromatics = blockingAnchors.filter((pin) => !pin.isNeutral);
 
   const maxNeutral = chromaticCandidates.length > 0 ? Math.min(swatchCount - 1, 3) : swatchCount;
-  const neutralPolicy = NEUTRAL_POLICIES[neutralBalance] ?? NEUTRAL_POLICIES.balanced;
   const proportionalNeutral = Math.round(swatchCount * neutralFraction * neutralPolicy.slotScale);
   // The neutral budget is for the whole palette, pinned neutrals included.
   let requestedNeutral = Math.min(proportionalNeutral, maxNeutral);
@@ -365,7 +398,7 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
     neutralCandidates,
     Math.min(liveCount, Math.max(0, requestedNeutral - pinnedNeutrals.length)),
     minBandMass,
-    Math.max(1, totalMass * neutralPolicy.darkMassFloor),
+    Math.max(minBandMass, darkBandFloorMass),
     previousLabs,
     neutralBalance,
     pinnedNeutrals,
@@ -426,7 +459,7 @@ export function selectPaletteCandidates(candidates, swatchCount, params = {}) {
     // Live colors first, then the pins in the order they came in.
     colors: [
       ...colors,
-      ...pins.map((color, index) => ({
+      ...blockingPins.map((color, index) => ({
         r: color.r,
         g: color.g,
         b: color.b,

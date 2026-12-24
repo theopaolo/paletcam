@@ -58,6 +58,10 @@ export function extractPaletteColors(
     neutralBalance: hybrid.neutralBalance,
     previousColors: hybrid.previousColors,
     pinnedColors: hybrid.pinnedColors,
+    // Preprod selector lab only (selector-lab.js); undefined in production.
+    darkMassFloor: hybrid.darkMassFloor,
+    darkGuardScope: hybrid.darkGuardScope,
+    pinBlock: hybrid.pinBlock,
     loyaltyStrength: hybrid.loyaltyStrength,
   });
 }

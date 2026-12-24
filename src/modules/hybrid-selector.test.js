@@ -185,6 +185,75 @@ describe("selectPaletteHybrid", () => {
     expect(colors[2]).toMatchObject(pinnedWhite);
   });
 
+  describe("selector lab overrides", () => {
+    test("the black floor moves with darkMassFloor", () => {
+      const halfBlack = createBandedFrame([
+        ...Array(32).fill(BLACK),
+        ...Array(16).fill(RED),
+        ...Array(16).fill(BLUE),
+      ]);
+
+      const strict = selectPaletteHybrid(halfBlack, WIDTH, HEIGHT, 2, { darkMassFloor: 0.7 });
+      const loose = selectPaletteHybrid(halfBlack, WIDTH, HEIGHT, 3, { darkMassFloor: 0.05 });
+
+      expect(strict.neutralCount).toBe(0);
+      expectPaletteCovers(strict.colors, [RED, BLUE]);
+      expectPaletteCovers(loose.colors, [BLACK]);
+    });
+
+    test("the dark scope decides whether a dark tint gets through", () => {
+      const NAVY = { r: 12, g: 18, b: 70 };
+      const frame = createBandedFrame([
+        ...Array(12).fill(NAVY),
+        ...Array(18).fill(RED),
+        ...Array(17).fill(YELLOW),
+        ...Array(17).fill(GREEN),
+      ]);
+
+      const blackOnly = selectPaletteHybrid(frame, WIDTH, HEIGHT, 4);
+      const allDarks = selectPaletteHybrid(frame, WIDTH, HEIGHT, 3, { darkGuardScope: "all" });
+
+      expectPaletteCovers(blackOnly.colors, [NAVY]);
+      expectPaletteCovers(allDarks.colors, [RED, YELLOW, GREEN]);
+    });
+
+    test("pinBlock off selects as if nothing were pinned", () => {
+      const frame = createBandedFrame([
+        ...Array(22).fill(RED),
+        ...Array(21).fill(BLUE),
+        ...Array(21).fill(YELLOW),
+      ]);
+
+      const { colors, pinnedSeen } = selectPaletteHybrid(frame, WIDTH, HEIGHT, 3, {
+        pinnedColors: [RED],
+        pinBlock: "off",
+      });
+
+      expectPaletteCovers(colors, [RED, BLUE, YELLOW]);
+      expect(pinnedSeen).toEqual([true]);
+    });
+
+    test("pinBlock radius lets a second shade of the pinned hue through", () => {
+      const DARK_RED = { r: 110, g: 14, b: 22 };
+      const frame = createBandedFrame([
+        ...Array(13).fill(RED),
+        ...Array(13).fill(DARK_RED),
+        ...Array(13).fill(BLUE),
+        ...Array(13).fill(YELLOW),
+        ...Array(12).fill(GREEN),
+      ]);
+      const hasDarkRed = (pinBlock, swatchCount) =>
+        selectPaletteHybrid(frame, WIDTH, HEIGHT, swatchCount, { pinnedColors: [RED], pinBlock })
+          .colors.slice(0, -1)
+          .some((color) => rgbDistance(color, DARK_RED) < EXTRACTION_TOLERANCE);
+
+      // Four live stripes for four other colors: the dark red is one of them.
+      expect(hasDarkRed("radius", 5)).toBe(true);
+      // Three live stripes: the hue wedge leaves blue, yellow and green.
+      expect(hasDarkRed("hue", 4)).toBe(false);
+    });
+  });
+
   test("returns an empty palette for degenerate input", () => {
     expect(selectPaletteHybrid(null, WIDTH, HEIGHT, 4).colors).toEqual([]);
     expect(selectPaletteHybrid(new Uint8ClampedArray(0), 0, 0, 4).colors).toEqual([]);

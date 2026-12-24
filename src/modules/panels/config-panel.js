@@ -1,7 +1,8 @@
 import { html, LitElement } from "lit";
 import { APP_SETTINGS_LIMITS, getDefaultAppSettings } from "../../app-settings.js";
 import { subscribeLocaleChange, t } from "../../i18n.js";
-import { getFooterLab, setFooterLab, subscribeFooterLab } from "../footer-lab.js";
+import { getFooterLab } from "../footer-lab.js";
+import { getSelectorLab, setSelectorLab, subscribeSelectorLab } from "../selector-lab.js";
 import { mountConfigPanel } from "./config-panel-controller.js";
 import { mountTunePanel, TUNE_ICONS } from "./tune-panels.js";
 
@@ -98,67 +99,56 @@ const GUIDE_ENTRIES = Object.freeze([
   ["single", "config.guide.singleTitle", "config.guide.single"],
 ]);
 
-/* Preprod-only switches for the footer variants under test. English only: a
+/* Preprod-only switches for the selector rules under test. English only: a
    debug tool, like the performance HUD. */
-const FOOTER_LAB_ROWS = Object.freeze([
+const SELECTOR_LAB_ROWS = Object.freeze([
   Object.freeze({
-    key: "shutter",
-    label: "Shutter",
+    key: "black",
+    label: "Black needs",
     options: [
-      ["titanium", "Titanium"],
-      ["flat", "Flat"],
-      ["logo", "Logo"],
+      ["5", "5%"],
+      ["20", "20%"],
+      ["35", "35%"],
+      ["50", "50%"],
+      ["70", "70%"],
+      ["100", "Never"],
     ],
   }),
   Object.freeze({
-    key: "count",
-    label: "Count",
+    key: "darks",
+    label: "Rule covers",
     options: [
-      ["dial", "Ticks"],
-      ["numbered", "Numbers"],
-      ["adj", "ADJ"],
-      ["drum", "Drum"],
-      ["shutter", "Slide"],
-      ["tray", "Tray"],
+      ["neutral", "Black"],
+      ["all", "All darks"],
     ],
   }),
   Object.freeze({
-    key: "panel",
-    label: "Tuning",
+    key: "pins",
+    label: "Pin blocks",
     options: [
-      ["arc", "Arc"],
-      ["thin", "Thin"],
-      ["rails", "Rails"],
-      ["drums", "Drums"],
-    ],
-  }),
-  Object.freeze({
-    key: "look",
-    label: "Look",
-    options: [
-      ["lever", "Lever"],
-      ["keys", "Keys"],
-      ["prism", "Prism"],
+      ["off", "Nothing"],
+      ["radius", "Close"],
+      ["hue", "Hue family"],
     ],
   }),
 ]);
 
-function renderFooterLab() {
-  const lab = getFooterLab();
+function renderSelectorLab() {
+  const lab = getSelectorLab();
   return html`
-    <div class="footer-lab" role="group" aria-label="Footer lab">
-      ${FOOTER_LAB_ROWS.map(
+    <div class="debug-lab" role="group" aria-label="Selector lab">
+      ${SELECTOR_LAB_ROWS.map(
         ({ key, label, options }) => html`
-          <div class="footer-lab-row">
-            <span class="footer-lab-label">${label}</span>
-            <div class="footer-lab-options">
+          <div class="debug-lab-row">
+            <span class="debug-lab-label">${label}</span>
+            <div class="debug-lab-options">
               ${options.map(
                 ([value, text]) => html`
                   <button
-                    class="footer-lab-option"
+                    class="debug-lab-option"
                     type="button"
                     aria-pressed=${String(lab[key] === value)}
-                    @click=${() => setFooterLab({ [key]: value })}
+                    @click=${() => setSelectorLab({ [key]: value })}
                   >
                     ${text}
                   </button>
@@ -195,14 +185,16 @@ class ConfigPanel extends LitElement {
       toggleButton: document.querySelector(".btn-config"),
       toggleSection: document.getElementById("tuneTray"),
     });
-    this.mountPanel(getFooterLab());
+    const footer = getFooterLab();
+    this.cleanupTunePanel = mountTunePanel(this, {
+      formatValue: formatTuningValue,
+      kind: footer.panel,
+      look: footer.look,
+    });
     this.unsubscribeLocaleChange = subscribeLocaleChange(() => {
       this.requestUpdate();
     });
-    this.unsubscribeFooterLab = subscribeFooterLab((lab) => {
-      if (lab.panel !== this.panelLab?.panel || lab.look !== this.panelLab?.look) {
-        this.mountPanel(lab);
-      }
+    this.unsubscribeSelectorLab = subscribeSelectorLab(() => {
       this.requestUpdate();
     });
     this.requestUpdate();
@@ -212,19 +204,8 @@ class ConfigPanel extends LitElement {
     this.cleanupConfigPanel?.();
     this.cleanupTunePanel?.();
     this.unsubscribeLocaleChange?.();
-    this.unsubscribeFooterLab?.();
+    this.unsubscribeSelectorLab?.();
     super.disconnectedCallback();
-  }
-
-  /** @param {import("../footer-lab.js").FooterLab} lab The preprod lab's tuning panel and look control. */
-  mountPanel(lab) {
-    this.cleanupTunePanel?.();
-    this.panelLab = lab;
-    this.cleanupTunePanel = mountTunePanel(this, {
-      formatValue: formatTuningValue,
-      kind: lab.panel,
-      look: lab.look,
-    });
   }
 
   setGuideOpen(isOpen) {
@@ -267,7 +248,7 @@ class ConfigPanel extends LitElement {
             )}
           </dl>
           <p class="tune-guide-foot">${t("config.guide.reset")}</p>
-          ${__PALETCAM_DEBUG_TOOLS__ ? renderFooterLab() : ""}
+          ${__PALETCAM_DEBUG_TOOLS__ ? renderSelectorLab() : ""}
         </div>
       </div>
     `;

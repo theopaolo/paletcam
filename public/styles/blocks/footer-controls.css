@@ -1,7 +1,7 @@
 /* Footer hardware: ADJ lever (top right), rear count dial around the catches
    button, iris shutter face, and the palette flight into the thumbnail.
-   Variants are picked by body[data-footer-count] and body[data-footer-shutter]
-   (see footer-lab.js). */
+   Variants are picked by body[data-footer-count] and body[data-footer-shutter],
+   now fixed in footer-lab.js. */
 
 /* ── ADJ lever: counter window and knurled rocker share one recessed plate on
    the footer's top right edge ── */
@@ -471,34 +471,34 @@ body:not([data-footer-count="drum"]) .btn-containers > .mini-output {
   flex: 1;
 }
 
-/* ── Footer lab switches (preprod only, inside the tuning drawer) ── */
-.footer-lab {
+/* ── Selector lab switches (preprod only, at the foot of the guide) ── */
+.debug-lab {
   display: grid;
   gap: var(--space-8);
   padding-top: var(--space-8);
   border-top: 1px dashed var(--color-border-subtle);
 }
 
-.footer-lab-row {
+.debug-lab-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
 }
 
-.footer-lab-label {
+.debug-lab-label {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 
-.footer-lab-options {
+.debug-lab-options {
   display: flex;
   overflow: hidden;
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-md);
 }
 
-.footer-lab-option {
+.debug-lab-option {
   padding: var(--space-4) var(--space-8);
   border: 0;
   background: transparent;
@@ -507,11 +507,11 @@ body:not([data-footer-count="drum"]) .btn-containers > .mini-output {
   cursor: pointer;
 }
 
-.footer-lab-option + .footer-lab-option {
+.debug-lab-option + .debug-lab-option {
   border-left: 1px solid var(--color-border-subtle);
 }
 
-.footer-lab-option[aria-pressed="true"] {
+.debug-lab-option[aria-pressed="true"] {
   background-color: var(--color-accent-dim);
   color: var(--color-accent-soft);
 }
