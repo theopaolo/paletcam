@@ -220,7 +220,7 @@ const PRESENCE_RGB_MATCH_THRESHOLD = 48;
 const PRESENCE_NEUTRAL_LUMA_THRESHOLD = 28;
 
 /**
- * Fraction of sampled pixels matching each color (wide chromatic threshold,
+ * Fraction of the frame's pixels matching each color (wide chromatic threshold,
  * stricter neutral gate as in the origin scan). Used to detect when a
  * pinned color is no longer visible in the frame at all.
  *
@@ -241,18 +241,18 @@ export function computeColorPresence(imageData, width, height, colors) {
     luma: colorLuma(swatch),
   }));
 
+  // Every pixel, not the sampled grid of the origin scan: a pinned accent can
+  // cover a few dozen pixels, and a 1-in-9 sample counts too few of them to
+  // tell "still there" from "gone". This runs only while something is pinned.
   const totalPixels = width * height;
-  const stride = Math.max(1, Math.floor(totalPixels / MAX_SAMPLED_PIXELS));
   const thresholdSquared = PRESENCE_RGB_MATCH_THRESHOLD * PRESENCE_RGB_MATCH_THRESHOLD;
-  let sampledCount = 0;
 
-  for (let i = 0; i < totalPixels; i += stride) {
+  for (let i = 0; i < totalPixels; i += 1) {
     const r = imageData[i * 4];
     const g = imageData[i * 4 + 1];
     const b = imageData[i * 4 + 2];
     const pixelSpread = Math.max(r, g, b) - Math.min(r, g, b);
     const pixelLuma = (r + g + b) / 3;
-    sampledCount += 1;
 
     for (let s = 0; s < colors.length; s += 1) {
       const swatch = colors[s];
@@ -276,7 +276,7 @@ export function computeColorPresence(imageData, width, height, colors) {
     }
   }
 
-  return colors.map((_, s) => (sampledCount > 0 ? matchCounts[s] / sampledCount : 0));
+  return colors.map((_, s) => matchCounts[s] / totalPixels);
 }
 
 /**

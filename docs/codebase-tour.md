@@ -273,29 +273,22 @@ ratio (DPR).
 
 `src/modules/app/frozen-pins.js` is **pure bookkeeping**: it touches no DOM,
 no canvas and no haptics. It tracks which slots are pinned, and it owns the
-two *watchdogs* that decide when pins release themselves:
+*presence watchdog* (`processPresence`) that decides when a pin releases
+itself.
 
-1. **Scene-change watchdog** (`checkSceneChange`). When you freeze, the
-   module snapshots the current raw extraction as the "scene reference". It
-   compares every new extraction to that reference by mean nearest-color
-   distance, with two tiers:
-   - A mean distance above **85** means an unmistakable scene swap, so every
-     pin releases immediately (≤200 ms).
-   - A mean distance above **58** for **3 consecutive extractions** means
-     sustained drift (slow pan, reframe, autoexposure), so every pin releases
-     as well.
+The worker measures what fraction of the frame's pixels still match each
+frozen color. The threshold is 25% of the best presence that pin ever
+measured, clamped between 0.05% and 0.4%. A fresh raw swatch within the
+smoother's deadband also counts as a match. A tap during a transition can
+freeze a blend. Until the first match, the pin gets one smoothing window
+(5 extractions) before it releases. Once confirmed, it releases after 2
+consecutive misses.
 
-   The comment in the file records the calibration: static-scene noise
-   measures ≈ 8, and a full scene change measures ≈ 100.
-2. **Per-pin presence watchdog** (`processPresence`). The worker measures
-   what fraction of sampled pixels still match each frozen color. The
-   threshold is 25% of the best presence that pin ever measured, clamped
-   between 0.05% and 0.4%. Tiny accents can fall between samples, so a
-   fresh raw swatch within the smoother's deadband also counts as a match.
-   A tap during a transition can freeze a blend. Until the first match,
-   the pin gets one smoothing window (5 extractions) before it releases.
-   Once confirmed, it releases after 2 consecutive misses. Scene changes
-   still release pins independently.
+A second watchdog used to compare each extraction to the palette at freeze
+time and release every pin on drift. It was removed in December 2026: on a
+still scene the raw palette already drifted 8 to 47 from its snapshot
+(peaks of 66) against thresholds of 58 and 85, and a slow pan released pins
+whose color still covered 15% of the frame.
 
 ### The presentation side
 
@@ -631,7 +624,7 @@ Afterward, test yourself with these questions:
 - What exactly happens, step by step, between pushing a new commit and a
   user's phone running the new build?
 - Why did schema v3 split `paletteAssets` out of `palettes`?
-- Which two watchdogs can release a frozen pin, and why do they have
-  different breach limits?
+- What releases a frozen pin, and why does an unconfirmed pin get a longer
+  breach limit?
 
 If you can answer all four, you know this codebase well enough to change it.

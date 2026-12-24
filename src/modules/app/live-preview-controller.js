@@ -215,16 +215,7 @@ export function createLivePreviewController({
     }
   }
 
-  function checkFrozenSceneChange(rawColors) {
-    const released = frozenPins.checkSceneChange(rawColors);
-    handleReleasedPins(released, { animate: true });
-    if (released.length > 0) {
-      triggerHaptic(HAPTIC_SCENE_RELEASE_PATTERN);
-    }
-  }
-
   function applyExtractionResult({ colors, frozenPresence }) {
-    checkFrozenSceneChange(colors);
     processFrozenPresence(frozenPresence, colors);
   }
 
@@ -307,12 +298,7 @@ export function createLivePreviewController({
 
     // Swatch-initiated freezes can land on a slot whose badge is currently
     // hidden (no matching pixels); the color still pins, badge-less.
-    frozenPins.freeze(
-      slot,
-      displayColor,
-      originMarkerModel.getPosition(slot),
-      extractionPipeline.getSnapshot().colors,
-    );
+    frozenPins.freeze(slot, displayColor, originMarkerModel.getPosition(slot));
     lastPaintedColors = null;
     syncSwatchLockHints(lastVisiblePaletteColors);
     triggerHaptic(HAPTIC_FREEZE_MS);

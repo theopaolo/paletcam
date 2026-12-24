@@ -635,12 +635,7 @@ interface FrozenPinEntry {
 }
 
 interface FrozenPinStore {
-  freeze(
-    slot: number,
-    color: RgbColor,
-    position: { x: number; y: number } | null,
-    sceneColors: RgbColor[],
-  ): void;
+  freeze(slot: number, color: RgbColor, position: { x: number; y: number } | null): void;
   release(slot: number): Array<{ slot: number; entry: FrozenPinEntry }>;
   releaseAll(): Array<{ slot: number; entry: FrozenPinEntry }>;
   get(slot: number): FrozenPinEntry | null;
@@ -648,7 +643,6 @@ interface FrozenPinStore {
   has(slot: number): boolean;
   size(): number;
   applyToColors(colors: RgbColor[]): RgbColor[];
-  checkSceneChange(colors: RgbColor[]): Array<{ slot: number; entry: FrozenPinEntry }>;
   processPresence(
     presence: Array<{ slot: number; presence: number }>,
     rawColors?: RgbColor[],

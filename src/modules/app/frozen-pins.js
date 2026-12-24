@@ -1,24 +1,14 @@
-import { findNearestColor } from "../color-math.js";
 import { ACCUMULATOR_MAX_SIZE, isWithinColorDeadband } from "../color-smoothing.js";
 
 /**
  * State machine for frozen palette pins: which swatch slots are pinned to a
- * color, plus the two watchdogs that decide when pins let go on their own.
+ * color, plus the presence watchdog that decides when a pin lets go on its own.
  *
  * Pure bookkeeping — no DOM, no canvas, no haptics. The live preview
  * controller owns the presentation side (falling-badge animation, lock-hint
  * repaint, vibration) and reacts to the release lists returned here.
  */
 
-// A frozen palette belongs to the scene it was pinned in. Each fresh
-// extraction is compared to the freeze-time snapshot (mean nearest-color
-// distance). Two release tiers: an unmistakable scene swap (hard) releases on
-// the first extraction (≤200ms), while moderate drift (soft) — reframing,
-// slow pans, autoexposure — must persist for several extractions before the
-// pins let go. Static-scene noise measures ≈ 8, a full scene change ≈ 100.
-const SCENE_HARD_DISTANCE = 85;
-const SCENE_SOFT_DISTANCE = 58;
-const SCENE_SOFT_BREACH_LIMIT = 3;
 // Per-pin presence: a frozen color whose matching pixels vanish from the
 // frame (covered, moved away from) releases individually. The release
 // threshold adapts per pin — a fraction of the best presence that pin ever
@@ -38,24 +28,12 @@ const PRESENCE_BREACH_LIMIT = 2;
 export function createFrozenPinStore() {
   const pins = new Map();
   const presenceBreaches = new Map();
-  let sceneReference = null;
-  let sceneBreachCount = 0;
 
-  /**
-   * Pin a slot to a color. `sceneColors` (the current raw extraction)
-   * becomes the scene-change reference. Note that every new pin re-baselines
-   * that reference for ALL existing pins: the watchdog always judges drift
-   * against the most recently seen scene, not the scene of the oldest pin.
-   */
-  function freeze(slot, color, position, sceneColors) {
+  function freeze(slot, color, position) {
     pins.set(slot, {
       color: { ...color },
       position: position ? { ...position } : null,
     });
-    sceneReference = Array.isArray(sceneColors)
-      ? sceneColors.map((sceneColor) => ({ ...sceneColor }))
-      : [];
-    sceneBreachCount = 0;
   }
 
   function release(slot) {
@@ -66,10 +44,6 @@ export function createFrozenPinStore() {
 
     pins.delete(slot);
     presenceBreaches.delete(slot);
-    if (pins.size === 0) {
-      sceneReference = null;
-      sceneBreachCount = 0;
-    }
     return [{ slot, entry }];
   }
 
@@ -108,7 +82,8 @@ export function createFrozenPinStore() {
         Math.max(PRESENCE_MIN_THRESHOLD, state.maxPresence * PRESENCE_BASELINE_RATIO),
       );
 
-      // The sparse presence scan can miss a tiny accent the quantizer still sees.
+      // The pixel match is a fixed RGB radius; the quantizer can still hold a
+      // color the radius misses.
       // Check all raw slots because the smoother reorders them before display.
       if (
         presence >= releaseThreshold ||
@@ -132,50 +107,9 @@ export function createFrozenPinStore() {
     return released;
   }
 
-  /**
-   * Scene-change watchdog: compares a fresh raw extraction against the
-   * freeze-time snapshot. A sustained mismatch releases every pin.
-   * @param {Array<{ r: number, g: number, b: number }>} rawColors
-   */
-  function checkSceneChange(rawColors) {
-    if (
-      pins.size === 0 ||
-      !sceneReference ||
-      sceneReference.length === 0 ||
-      !Array.isArray(rawColors) ||
-      rawColors.length === 0
-    ) {
-      return [];
-    }
-
-    let totalDistance = 0;
-    for (const color of rawColors) {
-      const nearest = findNearestColor(color, sceneReference);
-      totalDistance += Math.sqrt(nearest.distanceSquared);
-    }
-
-    const meanDistance = totalDistance / rawColors.length;
-    if (meanDistance > SCENE_HARD_DISTANCE) {
-      return releaseAll();
-    }
-
-    if (meanDistance > SCENE_SOFT_DISTANCE) {
-      sceneBreachCount += 1;
-      if (sceneBreachCount >= SCENE_SOFT_BREACH_LIMIT) {
-        return releaseAll();
-      }
-      return [];
-    }
-
-    sceneBreachCount = 0;
-    return [];
-  }
-
   function reset() {
     pins.clear();
     presenceBreaches.clear();
-    sceneReference = null;
-    sceneBreachCount = 0;
   }
 
   return {
@@ -183,7 +117,6 @@ export function createFrozenPinStore() {
     release,
     releaseAll,
     processPresence,
-    checkSceneChange,
     reset,
     has: (slot) => pins.has(slot),
     get: (slot) => pins.get(slot) ?? null,
