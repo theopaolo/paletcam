@@ -408,7 +408,7 @@ const en = {
   "config.guide.title": "Tuning guide",
   "config.guide.done": "Done",
   "config.guide.pins":
-    "Numbered markers on the palette and on the feed show where each color was found.",
+    "Numbered markers on the palette and on the feed show where each color was found. Tap the feed to grab a color yourself, tap its marker to let it go.",
   "config.guide.grid": "Thirds over the camera feed, for framing.",
   "config.guide.singleTitle": "Single color",
   "config.guide.single":

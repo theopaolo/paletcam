@@ -96,6 +96,38 @@ export function findNearestColor(color, candidates) {
   return { color: candidates[bestIndex], index: bestIndex, distanceSquared: bestDistanceSquared };
 }
 
+/** Past this RGB distance a pixel is another color, however far it is. */
+const OTHER_COLOR_DISTANCE = 48;
+
+/**
+ * The pixel of a small patch with the most others close to it. Unlike an
+ * average it is a color really in the frame. Distances are capped, or a patch
+ * across an edge would give the blurred pixels between its two sides, which
+ * are the closest to everything, instead of the larger side.
+ * @param {Uint8ClampedArray} pixels RGBA pixels of the patch
+ * @returns {{ r: number, g: number, b: number } | null} null for an empty patch
+ */
+export function pickTypicalColor(pixels) {
+  // ponytail: every pixel against every other, fine for the 81 of a tap patch.
+  let best = null;
+  let bestTotal = Number.POSITIVE_INFINITY;
+  for (let i = 0; i + 3 < pixels.length; i += 4) {
+    const color = { r: pixels[i], g: pixels[i + 1], b: pixels[i + 2] };
+    let total = 0;
+    for (let j = 0; j + 3 < pixels.length; j += 4) {
+      total += Math.min(
+        OTHER_COLOR_DISTANCE,
+        Math.hypot(color.r - pixels[j], color.g - pixels[j + 1], color.b - pixels[j + 2]),
+      );
+    }
+    if (total < bestTotal) {
+      bestTotal = total;
+      best = color;
+    }
+  }
+  return best;
+}
+
 /**
  * Black or white ink for a label sitting on a swatch of the given color
  * (BT.709 luma on gamma-encoded channels; shared by the origin badges and

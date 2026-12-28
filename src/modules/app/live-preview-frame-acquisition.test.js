@@ -285,3 +285,39 @@ describe("live preview frame acquisition", () => {
     expect(fixture.acquisition.readAnalysisPixels()).toBeNull();
   });
 });
+
+describe("the color under a tap", () => {
+  test("reads the tapped spot of the crop, flipped back for a mirrored front camera", async () => {
+    const originalCreateImageBitmap = globalThis.createImageBitmap;
+    const reads = [];
+    globalThis.createImageBitmap = mock(async (_source, x, y, size) => {
+      reads.push({ x, y, size });
+      throw new Error("no frame");
+    });
+    try {
+      const acquisition = createLivePreviewFrameAcquisition({
+        cameraFeed: { videoWidth: 1200, videoHeight: 1000 },
+        frameCanvas: null,
+        paletteCanvas: null,
+        analysisCanvas: createCanvas(null),
+        analysisContext: null,
+        drawFrame() {},
+        getCropRect: () => ({ x: 100, y: 50, width: 1000, height: 750 }),
+        getFrameHeight: (width) => width,
+      });
+      const tap = { x: 0.25, y: 0.4, shouldMirrorUserFacing: true };
+
+      expect(await acquisition.readColorAt({ ...tap, facingMode: "environment" })).toBeNull();
+      await acquisition.readColorAt({ ...tap, facingMode: "user" });
+      await acquisition.readColorAt({ ...tap, x: 0, y: 1, facingMode: "environment" });
+
+      expect(reads).toEqual([
+        { x: 340, y: 340, size: 20 },
+        { x: 840, y: 340, size: 20 },
+        { x: 100, y: 780, size: 20 },
+      ]);
+    } finally {
+      globalThis.createImageBitmap = originalCreateImageBitmap;
+    }
+  });
+});

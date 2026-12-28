@@ -274,6 +274,23 @@ export async function installSyntheticCamera(page) {
       },
     });
 
+    // Patch reads (the crosshair, a tap that grabs a color) crop the video
+    // through an ImageBitmap: hand them the same bands.
+    const nativeCreateImageBitmap = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (source, ...args) => {
+      if (
+        !(source instanceof HTMLVideoElement) ||
+        !(source.srcObject instanceof SyntheticMediaStream)
+      ) {
+        return nativeCreateImageBitmap(source, ...args);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 480;
+      canvas.getContext("2d").drawImage(source, 0, 0, 640, 480);
+      return nativeCreateImageBitmap(canvas, ...args);
+    };
+
     const nativeDrawImage = CanvasRenderingContext2D.prototype.drawImage;
     const nativeFillRect = CanvasRenderingContext2D.prototype.fillRect;
     CanvasRenderingContext2D.prototype.drawImage = function drawImage(source, ...args) {

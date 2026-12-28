@@ -140,6 +140,7 @@ describe("live origin marker positioning", () => {
         color: GREEN,
         frozen: true,
         label: 1,
+        scale: 1,
         slot: 0,
         x: 0.65,
         y: 0.45,

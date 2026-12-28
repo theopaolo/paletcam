@@ -635,10 +635,16 @@ interface CaptureMicroInteractions {
 interface FrozenPinEntry {
   color: RgbColor;
   position: { x: number; y: number } | null;
+  grabbed?: boolean;
 }
 
 interface FrozenPinStore {
-  freeze(slot: number, color: RgbColor, position: { x: number; y: number } | null): void;
+  freeze(
+    slot: number,
+    color: RgbColor,
+    position: { x: number; y: number } | null,
+    options?: { grabbed?: boolean },
+  ): void;
   release(slot: number): Array<{ slot: number; entry: FrozenPinEntry }>;
   releaseAll(): Array<{ slot: number; entry: FrozenPinEntry }>;
   get(slot: number): FrozenPinEntry | null;

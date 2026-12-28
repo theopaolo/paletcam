@@ -419,7 +419,7 @@ const fr = {
   "config.guide.title": "Guide des réglages",
   "config.guide.done": "Terminé",
   "config.guide.pins":
-    "Des repères numérotés sur la palette et sur l'image montrent où chaque couleur a été trouvée.",
+    "Des repères numérotés sur la palette et sur l'image montrent où chaque couleur a été trouvée. Touchez l'image pour attraper une couleur vous-même, touchez son repère pour la relâcher.",
   "config.guide.grid": "Des tiers sur l'image de la caméra, pour cadrer.",
   "config.guide.singleTitle": "Une couleur",
   "config.guide.single":

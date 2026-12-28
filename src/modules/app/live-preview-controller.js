@@ -15,6 +15,7 @@ import {
 } from "../palette-origins.js";
 import { createFrozenPinStore } from "./frozen-pins.js";
 import { getCenteredAspectCropRect, getTargetFrameHeight } from "./geometry.js";
+import { playGrabbedColor, shakeLocks } from "./grabbed-color.js";
 import { createLivePreviewExtractionPipeline } from "./live-preview-extraction-pipeline.js";
 import { createLivePreviewFrameAcquisition } from "./live-preview-frame-acquisition.js";
 import { createLivePreviewOriginMarkerModel } from "./live-preview-origin-marker-model.js";
@@ -32,6 +33,7 @@ const CENTER_SAMPLE_INTERVAL_MS = 100;
 const HAPTIC_FREEZE_MS = 15;
 const HAPTIC_UNFREEZE_MS = 8;
 const HAPTIC_SCENE_RELEASE_PATTERN = [40, 60, 40];
+const HAPTIC_REFUSED_PATTERN = [12, 50, 12];
 
 function triggerHaptic(pattern) {
   try {
@@ -303,23 +305,69 @@ export function createLivePreviewController({
     return true;
   }
 
-  function toggleOriginFreezeAt(normalizedX, normalizedY) {
-    if (!canToggleFreeze()) {
-      return false;
+  /**
+   * A tap on the preview while the pins are on. On the badge of a pin it lets
+   * the pin go. Anywhere else it pins the color under the finger, in the
+   * unpinned stripe closest to it so the palette moves as little as possible.
+   * @param {{ x: number, y: number }} point 0-1 across the preview
+   */
+  async function grabColorAt(point) {
+    if (!canToggleFreeze() || lastVisiblePaletteColors.length === 0) {
+      return;
     }
 
     const { frameHeight, frameWidth } = frameAcquisition.getDimensions();
-    const slot = originMarkerModel.hitTestAt({
-      normalizedX,
-      normalizedY,
+    const tappedSlot = originMarkerModel.hitTestAt({
+      normalizedX: point.x,
+      normalizedY: point.y,
       frameWidth,
       frameHeight,
     });
-    if (slot < 0) {
-      return false;
+    if (frozenPins.has(tappedSlot)) {
+      toggleSlotFreeze(tappedSlot);
+      return;
     }
 
-    return toggleSlotFreeze(slot);
+    if (frozenPins.size() >= lastVisiblePaletteColors.length) {
+      shakeLocks(paletteLockOverlay);
+      triggerHaptic(HAPTIC_REFUSED_PATTERN);
+      return;
+    }
+
+    const generation = frameGrabGeneration;
+    const color = await frameAcquisition.readColorAt({
+      ...point,
+      facingMode: cameraController.getFacingMode(),
+      shouldMirrorUserFacing: getShouldMirrorUserFacingCamera(),
+    });
+    // The camera, the pins or the palette may have changed while the frame was read.
+    if (!color || generation !== frameGrabGeneration || !isStreaming || !canToggleFreeze()) {
+      return;
+    }
+
+    const freeStripes = lastVisiblePaletteColors
+      .map((stripe, slot) => ({ ...stripe, slot }))
+      .filter(({ slot }) => !frozenPins.has(slot));
+    const replaced = findNearestColor(color, freeStripes)?.color;
+    if (!replaced) {
+      return;
+    }
+
+    const { slot } = replaced;
+    frozenPins.freeze(slot, color, point, { grabbed: true });
+    colorSmoother.place?.(slot, color);
+    originMarkerModel.pop(slot);
+    lastVisiblePaletteColors[slot] = { ...color };
+    lastPaintedColors = null;
+    syncSwatchLockHints(lastVisiblePaletteColors);
+    playGrabbedColor({
+      frame: originsOverlayCanvas,
+      hint: paletteLockOverlay?.children[slot],
+      point,
+      color,
+      replaced,
+    });
+    triggerHaptic(HAPTIC_FREEZE_MS);
   }
 
   function togglePaletteSwatchFreezeAt(normalizedX) {
@@ -675,7 +723,8 @@ export function createLivePreviewController({
       isStreaming = Boolean(nextIsStreaming);
     },
     syncPinsSetting,
-    toggleOriginFreezeAt,
+    canGrabColor: canToggleFreeze,
+    grabColorAt,
     togglePaletteSwatchFreezeAt,
     updateCachedDimensions,
   };

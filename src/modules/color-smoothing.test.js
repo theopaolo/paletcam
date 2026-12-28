@@ -41,6 +41,23 @@ describe("createColorSmoother", () => {
     expect(smoother.smooth(neutral, 0.16)[0]).toBe(smoother.smooth(neutral, 0.16)[0]);
   });
 
+  test("a placed color keeps its slot when the next extraction lists it elsewhere", () => {
+    const smoother = createColorSmoother();
+    const palette = [
+      { r: 200, g: 40, b: 40 },
+      { r: 40, g: 160, b: 60 },
+      { r: 40, g: 60, b: 200 },
+    ];
+    smoother.smooth(palette, 0.16);
+    // Closer to the green of slot 1 than to anything else, but put in slot 0.
+    const grabbed = { r: 60, g: 200, b: 90 };
+    smoother.place(0, grabbed);
+    expect(palette[0]).toEqual({ r: 200, g: 40, b: 40 });
+
+    const next = [{ ...palette[1] }, { ...palette[2] }, { ...grabbed }];
+    expect(smoother.smooth(next, 0.16)).toEqual([grabbed, palette[1], palette[2]]);
+  });
+
   test("clears accumulated state when reset is called", () => {
     const smoother = createColorSmoother();
     const firstPalette = [

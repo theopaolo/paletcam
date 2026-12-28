@@ -7,6 +7,9 @@ const DEFAULT_HIDE_DELAY_MS = 1800;
 const DRAG_SPAN_RATIO = 0.6;
 /* Under this travel the gesture is still a tap, so the EV readout stays out. */
 const DRAG_DEAD_ZONE_PX = 6;
+/* A tap that grabs a color may drift this far, a thumb being less steady than
+   a metering slide needs. */
+const GRAB_SLOP_PX = 10;
 
 function formatExposureValue(value) {
   if (!Number.isFinite(value)) {
@@ -22,16 +25,24 @@ function formatExposureValue(value) {
  * trade exposure, the way a stock camera app behaves. A fresh tap re-meters
  * and drops the offset back to zero.
  *
+ * While `isTapTaken` says so (the pins are on), a tap goes to `onTap` and
+ * leaves the exposure alone, since metering would change the color being
+ * picked. A slide still meters where it started and trades exposure.
+ *
  * @param {object} [options]
  * @param {CameraController | null} [options.cameraController]
  * @param {HTMLElement | null} [options.overlayHost]
  * @param {number} [options.hideDelayMs]
+ * @param {() => boolean} [options.isTapTaken]
+ * @param {((point: { x: number, y: number }) => void) | null} [options.onTap]
  * @returns {ExposureUiController}
  */
 export function createExposureUiController({
   cameraController,
   overlayHost,
   hideDelayMs = DEFAULT_HIDE_DELAY_MS,
+  isTapTaken = () => false,
+  onTap = null,
 } = {}) {
   if (!overlayHost) {
     return {
@@ -64,7 +75,10 @@ export function createExposureUiController({
   let canAdjustExposure = false;
   let canMeter = false;
   let activePointerId = null;
+  let dragStartX = 0;
   let dragStartY = 0;
+  /** @type {{ x: number, y: number } | null} set while a touch may still be a grab */
+  let grabPoint = null;
   let hasLeftDeadZone = false;
   let hideTimeoutId = 0;
 
@@ -162,11 +176,13 @@ export function createExposureUiController({
     // A second finger turns the gesture into a pinch: zoom-ui.js takes over.
     if (activePointerId !== null && event.pointerId !== activePointerId) {
       activePointerId = null;
+      grabPoint = null;
       hideReticle();
       return;
     }
 
-    if (!canMeter && !canAdjustExposure) {
+    const isGrab = Boolean(onTap) && isTapTaken();
+    if (!isGrab && !canMeter && !canAdjustExposure) {
       return;
     }
 
@@ -180,8 +196,21 @@ export function createExposureUiController({
     }
 
     activePointerId = event.pointerId;
+    dragStartX = event.clientX;
     dragStartY = event.clientY;
     hasLeftDeadZone = false;
+    if (isGrab) {
+      grabPoint = point;
+      hideReticle();
+    } else {
+      meterAt(point);
+    }
+
+    overlayLayer.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  }
+
+  function meterAt(point) {
     clearHideTimer();
     placeReticle(point);
 
@@ -193,17 +222,33 @@ export function createExposureUiController({
     if (canAdjustExposure) {
       void exposureValue.apply(0);
     }
-
-    overlayLayer.setPointerCapture?.(event.pointerId);
-    event.preventDefault();
   }
 
   function handlePointerMove(event) {
-    if (event.pointerId !== activePointerId || !canAdjustExposure) {
+    if (event.pointerId !== activePointerId) {
       return;
     }
 
     const travel = dragStartY - event.clientY;
+    if (grabPoint) {
+      if (Math.hypot(event.clientX - dragStartX, travel) < GRAB_SLOP_PX) {
+        return;
+      }
+      // Only a slide up or down is for the exposure, sideways is a missed tap.
+      const isSlide = Math.abs(travel) > Math.abs(event.clientX - dragStartX);
+      const point = grabPoint;
+      grabPoint = null;
+      if (!isSlide || (!canMeter && !canAdjustExposure)) {
+        activePointerId = null;
+        return;
+      }
+      meterAt(point);
+    }
+
+    if (!canAdjustExposure) {
+      return;
+    }
+
     if (!hasLeftDeadZone && Math.abs(travel) < DRAG_DEAD_ZONE_PX) {
       return;
     }
@@ -225,11 +270,16 @@ export function createExposureUiController({
     }
 
     activePointerId = null;
+    grabPoint = null;
     scheduleHide();
   }
 
   function handlePointerUp(event) {
+    const point = event.pointerId === activePointerId ? grabPoint : null;
     finishGesture(event.pointerId);
+    if (point) {
+      onTap?.(point);
+    }
   }
 
   function handlePointerCancel(event) {
@@ -279,6 +329,7 @@ export function createExposureUiController({
     canAdjustExposure = false;
     canMeter = false;
     activePointerId = null;
+    grabPoint = null;
     overlayLayer.classList.add("is-inert");
     hideReticle();
     exposureValue.reset();
@@ -305,7 +356,7 @@ export function createExposureUiController({
 
     // Nothing to drive means nothing to tap, so the layer stops swallowing
     // pointers over the preview.
-    overlayLayer.classList.toggle("is-inert", !canMeter && !canAdjustExposure);
+    overlayLayer.classList.toggle("is-inert", !canMeter && !canAdjustExposure && !onTap);
   }
 
   function handleExposureChange(nextExposure) {

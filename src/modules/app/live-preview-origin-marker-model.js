@@ -112,6 +112,18 @@ export function createLivePreviewOriginMarkerModel({
     }
   }
 
+  /** Makes the badge of a slot pop in again, for a color just grabbed there. @param {number} slot */
+  function pop(slot) {
+    markerBornAt[slot] = now();
+  }
+
+  /** @param {number} slot @param {number} frameNow */
+  function getPopScale(slot, frameNow) {
+    const progress =
+      (frameNow - (markerBornAt[slot] ?? Number.NEGATIVE_INFINITY)) / BADGE_POP_DURATION_MS;
+    return progress < 1 ? easeOutBack(progress) : 1;
+  }
+
   /**
    * @param {number} frameNow
    * @param {number} frameWidth
@@ -190,6 +202,7 @@ export function createLivePreviewOriginMarkerModel({
             label: slot + 1,
             slot,
             frozen: true,
+            scale: getPopScale(slot, frameNow),
           });
         }
         continue;
@@ -213,11 +226,6 @@ export function createLivePreviewOriginMarkerModel({
           }
         : { x: targetOrigin.x, y: targetOrigin.y };
 
-      const popProgress = Math.min(
-        1,
-        (frameNow - (markerBornAt[slot] ?? 0)) / BADGE_POP_DURATION_MS,
-      );
-
       smoothedMarkerPositions[slot] = nextPosition;
       markers.push({
         x: nextPosition.x,
@@ -225,7 +233,7 @@ export function createLivePreviewOriginMarkerModel({
         color: displayColor,
         label: slot + 1,
         slot,
-        scale: popProgress < 1 ? easeOutBack(popProgress) : 1,
+        scale: getPopScale(slot, frameNow),
       });
     }
 
@@ -270,6 +278,7 @@ export function createLivePreviewOriginMarkerModel({
     handleReleased,
     hasActivity,
     hitTestAt,
+    pop,
     reset,
   };
 }

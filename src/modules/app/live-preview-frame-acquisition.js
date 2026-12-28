@@ -1,11 +1,15 @@
+import { pickTypicalColor } from "../color-math.js";
+
 // The quantizer samples at most ~40k pixels, so anything above ~320px wide is
 // pure getImageData readback cost with no extraction-quality gain.
 const DEFAULT_ANALYSIS_MAX_WIDTH = 320;
 /* Single color reads a square this share of the visible frame wide under the
    crosshair (the old RAL ring's 9 px of a 320 px frame), averaged from
-   CENTER_PATCH_PX² samples. */
+   PATCH_PX² samples. */
 const CENTER_PATCH_SHARE = 0.03;
-const CENTER_PATCH_PX = 9;
+/* A tap reads a tighter square, so a small accent can fill it. */
+const TAP_PATCH_SHARE = 0.02;
+const PATCH_PX = 9;
 
 /**
  * Browser adapter for the live preview's canvas surfaces and camera-frame
@@ -246,16 +250,18 @@ export function createLivePreviewFrameAcquisition({
   }
 
   /** @type {CanvasRenderingContext2D | null} */
-  let centerPatchContext = null;
+  let patchContext = null;
 
   /**
-   * The average color under the center crosshair, read through a cropped
-   * ImageBitmap like grabAnalysisFrame, so only CENTER_PATCH_PX² pixels come
-   * back to the main thread. Mirroring does not matter: the patch is centered.
-   * Resolves null when no frame can be taken.
-   * @returns {Promise<{ r: number, g: number, b: number } | null>}
+   * A small square of the camera frame, read through a cropped ImageBitmap
+   * like grabAnalysisFrame, so only PATCH_PX² pixels come back to the main
+   * thread. Resolves null when no frame can be taken.
+   * @param {number} centerX 0-1 across the unmirrored crop
+   * @param {number} centerY 0-1 down the crop
+   * @param {number} share width of the square, as a share of the crop
+   * @returns {Promise<Uint8ClampedArray | null>}
    */
-  async function readCenterColor() {
+  async function readPatch(centerX, centerY, share) {
     const videoWidth = cameraFeed?.videoWidth ?? 0;
     const videoHeight = cameraFeed?.videoHeight ?? 0;
     if (!cameraFeed || videoWidth <= 0 || videoHeight <= 0) {
@@ -268,34 +274,49 @@ export function createLivePreviewFrameAcquisition({
       width: videoWidth,
       height: videoHeight,
     };
-    const size = Math.max(1, Math.round(crop.width * CENTER_PATCH_SHARE));
+    const size = Math.max(1, Math.round(crop.width * share));
+    /** @param {number} center @param {number} length */
+    const getOffset = (center, length) =>
+      Math.min(length - size, Math.max(0, center * length - size / 2));
     let bitmap;
     try {
       bitmap = await createImageBitmap(
         cameraFeed,
-        Math.round(crop.x + (crop.width - size) / 2),
-        Math.round(crop.y + (crop.height - size) / 2),
+        Math.round(crop.x + getOffset(centerX, crop.width)),
+        Math.round(crop.y + getOffset(centerY, crop.height)),
         size,
         size,
-        { resizeWidth: CENTER_PATCH_PX, resizeHeight: CENTER_PATCH_PX, resizeQuality: "medium" },
+        { resizeWidth: PATCH_PX, resizeHeight: PATCH_PX, resizeQuality: "medium" },
       );
     } catch {
       return null;
     }
 
-    if (!centerPatchContext) {
+    if (!patchContext) {
       const canvas = document.createElement("canvas");
-      canvas.width = CENTER_PATCH_PX;
-      canvas.height = CENTER_PATCH_PX;
-      centerPatchContext = canvas.getContext("2d", { willReadFrequently: true });
+      canvas.width = PATCH_PX;
+      canvas.height = PATCH_PX;
+      patchContext = canvas.getContext("2d", { willReadFrequently: true });
     }
-    if (!centerPatchContext) {
+    if (!patchContext) {
       bitmap.close();
       return null;
     }
-    centerPatchContext.drawImage(bitmap, 0, 0);
+    patchContext.drawImage(bitmap, 0, 0);
     bitmap.close();
-    const pixels = centerPatchContext.getImageData(0, 0, CENTER_PATCH_PX, CENTER_PATCH_PX).data;
+    return patchContext.getImageData(0, 0, PATCH_PX, PATCH_PX).data;
+  }
+
+  /**
+   * The average color under the center crosshair. Mirroring does not matter:
+   * the patch is centered.
+   * @returns {Promise<{ r: number, g: number, b: number } | null>}
+   */
+  async function readCenterColor() {
+    const pixels = await readPatch(0.5, 0.5, CENTER_PATCH_SHARE);
+    if (!pixels) {
+      return null;
+    }
     let r = 0;
     let g = 0;
     let b = 0;
@@ -306,6 +327,18 @@ export function createLivePreviewFrameAcquisition({
     }
     const count = pixels.length / 4;
     return { r: Math.round(r / count), g: Math.round(g / count), b: Math.round(b / count) };
+  }
+
+  /**
+   * The color under a point of the preview as shown, mirrored or not.
+   * @param {{ x: number, y: number, facingMode: string, shouldMirrorUserFacing: boolean }} options
+   *   x and y are 0-1 across the preview
+   * @returns {Promise<{ r: number, g: number, b: number } | null>}
+   */
+  async function readColorAt({ x, y, facingMode, shouldMirrorUserFacing }) {
+    const isMirrored = facingMode === "user" && shouldMirrorUserFacing;
+    const pixels = await readPatch(isMirrored ? 1 - x : x, y, TAP_PATCH_SHARE);
+    return pixels ? pickTypicalColor(pixels) : null;
   }
 
   function readAnalysisPixels() {
@@ -340,6 +373,7 @@ export function createLivePreviewFrameAcquisition({
     grabAnalysisFrame,
     readAnalysisPixels,
     readCenterColor,
+    readColorAt,
     resize,
   };
 }

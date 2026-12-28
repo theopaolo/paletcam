@@ -103,7 +103,11 @@ function averageAccumulatedLabs(accumulator) {
  * floats — round-tripping through 8-bit sRGB every frame would accumulate
  * rounding drift and make the deadband oscillate around its boundary.
  *
- * @returns {{ smooth: (rawColors: RgbColor[], lerpFactor: number) => RgbColor[], reset: () => void }}
+ * @returns {{
+ *   smooth: (rawColors: RgbColor[], lerpFactor: number) => RgbColor[],
+ *   place?: (slot: number, color: RgbColor) => void,
+ *   reset: () => void,
+ * }}
  */
 function createOklabColorSmoother() {
   let previousLabs = null;
@@ -119,6 +123,25 @@ function createOklabColorSmoother() {
     lastRawColorsRef = null;
     labAccumulator = [];
     followSlots = [];
+  }
+
+  /**
+   * Puts a color in a slot at once, history included. The next extraction then
+   * finds it there, instead of sending it to whichever slot looks closest.
+   * @param {number} slot
+   * @param {RgbColor} color
+   */
+  function place(slot, color) {
+    if (!previousLabs || !displayColors || slot >= previousLabs.length) {
+      return;
+    }
+    const lab = rgbToOklab(color.r, color.g, color.b);
+    // Copies: these arrays can be the caller's own, or shared with each other.
+    const swapIn = (list, value) => list.map((item, index) => (index === slot ? value : item));
+    previousLabs = swapIn(previousLabs, lab);
+    displayColors = swapIn(displayColors, color);
+    labAccumulator = labAccumulator.map((labs) => swapIn(labs, lab));
+    followSlots[slot] = 0;
   }
 
   function smooth(rawColors, lerpFactor) {
@@ -191,7 +214,7 @@ function createOklabColorSmoother() {
     return smoothedColors;
   }
 
-  return { smooth, reset };
+  return { smooth, place, reset };
 }
 
 // Exact pre-OKLab behavior, retained for the debug harness' before/after view.

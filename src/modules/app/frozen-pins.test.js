@@ -100,6 +100,21 @@ describe("presence watchdog", () => {
     expect(store.size()).toBe(0);
   });
 
+  test("a color grabbed by hand holds as a speck, then goes once it is really gone", () => {
+    const speck = [{ slot: 0, presence: 0.0001 }];
+    store.freeze(0, RED, null);
+    for (let i = 0; i < 5; i += 1) store.processPresence(speck);
+    expect(store.has(0)).toBe(false);
+
+    store.freeze(0, RED, null, { grabbed: true });
+    for (let i = 0; i < 20; i += 1) store.processPresence(speck);
+    expect(store.has(0)).toBe(true);
+
+    const missed = [{ slot: 0, presence: 0 }];
+    for (let i = 0; i < 4; i += 1) expect(store.processPresence(missed)).toEqual([]);
+    expect(store.processPresence(missed).map((pin) => pin.slot)).toEqual([0]);
+  });
+
   test("a presence recovery resets the breach counter", () => {
     store.freeze(0, RED, null);
     store.processPresence([{ slot: 0, presence: 0.02 }]);

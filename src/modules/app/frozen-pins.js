@@ -18,6 +18,10 @@ const PRESENCE_BASELINE_RATIO = 0.25;
 const PRESENCE_MAX_THRESHOLD = 0.004;
 const PRESENCE_MIN_THRESHOLD = 0.0005;
 const PRESENCE_BREACH_LIMIT = 2;
+// A color picked by hand can be an accent of a few dozen pixels, below the
+// floor above. It holds down to a few pixels, and through a longer gap, since
+// a speck drops out of some frames when the hand shakes.
+const GRABBED_PRESENCE_MIN_THRESHOLD = 0.00002;
 
 /**
  * @returns {FrozenPinStore} see the factory body for the method contracts;
@@ -29,10 +33,12 @@ export function createFrozenPinStore() {
   const pins = new Map();
   const presenceBreaches = new Map();
 
-  function freeze(slot, color, position) {
+  /** `grabbed`: the user picked the color on the frame instead of a stripe. */
+  function freeze(slot, color, position, { grabbed = false } = {}) {
     pins.set(slot, {
       color: { ...color },
       position: position ? { ...position } : null,
+      ...(grabbed ? { grabbed } : {}),
     });
   }
 
@@ -68,6 +74,7 @@ export function createFrozenPinStore() {
         continue;
       }
 
+      const grabbed = pins.get(slot).grabbed === true;
       const state = presenceBreaches.get(slot) ?? {
         maxPresence: 0,
         breachCount: 0,
@@ -77,7 +84,10 @@ export function createFrozenPinStore() {
 
       const releaseThreshold = Math.min(
         PRESENCE_MAX_THRESHOLD,
-        Math.max(PRESENCE_MIN_THRESHOLD, state.maxPresence * PRESENCE_BASELINE_RATIO),
+        Math.max(
+          grabbed ? GRABBED_PRESENCE_MIN_THRESHOLD : PRESENCE_MIN_THRESHOLD,
+          state.maxPresence * PRESENCE_BASELINE_RATIO,
+        ),
       );
 
       // The pixel match is a fixed RGB radius. `seen` is the selector saying
@@ -89,7 +99,7 @@ export function createFrozenPinStore() {
       } else {
         // A stripe tapped mid-blend can lag the camera by one smoothing window.
         // Once seen, a real disappearance still takes only two misses.
-        const limit = state.confirmed ? PRESENCE_BREACH_LIMIT : ACCUMULATOR_MAX_SIZE;
+        const limit = state.confirmed && !grabbed ? PRESENCE_BREACH_LIMIT : ACCUMULATOR_MAX_SIZE;
         state.breachCount += 1;
         if (state.breachCount >= limit) {
           released.push(...release(slot));

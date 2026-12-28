@@ -43,10 +43,21 @@ test.beforeEach(async ({ page }) => {
   await installSyntheticCamera(page);
 });
 
+/**
+ * On iOS the focus of a fresh page restarts the camera once, 900 ms later
+ * (camera-resume-policy.js), and a restart drops the pins. Let it pass.
+ */
+async function openCamera(page, testInfo) {
+  await page.goto("/");
+  if (testInfo.project.name === "mobile-webkit") {
+    await page.waitForTimeout(1500);
+  }
+}
+
 test("Pins toggles the locks on a steady feed and a stripe toggles only its own lock", async ({
   page,
-}) => {
-  await page.goto("/");
+}, testInfo) => {
+  await openCamera(page, testInfo);
   const hints = page.locator(".palette-lock-hint");
   const pins = page.locator("#pinsKey");
   const tray = page.locator(".btn-config");
@@ -68,6 +79,41 @@ test("Pins toggles the locks on a steady feed and a stripe toggles only its own 
   await expect(page.locator(".palette-lock-hint.is-locked")).toHaveCount(1);
   await tapStripe();
   await expect(stripe).not.toHaveClass(/is-locked/);
+});
+
+test("a tap on the frame grabs the color under it, a tap on its marker lets it go", async ({
+  page,
+}, testInfo) => {
+  await openCamera(page, testInfo);
+  const hints = page.locator(".palette-lock-hint");
+  const locked = page.locator(".palette-lock-hint.is-locked");
+  await expect(hints).toHaveCount(4);
+
+  // The feed is five vertical bands, the palette holds four colors.
+  const frame = await page.locator(".camera-meter-layer").boundingBox();
+  const tapAt = (x, y) => page.mouse.click(frame.x + frame.width * x, frame.y + frame.height * y);
+  const grabbed = locked.locator(".palette-lock-hint-number");
+
+  await tapAt(0.5, 0.2);
+  await expect(locked).toHaveCount(1);
+  await expect(grabbed).toHaveCSS("background-color", "rgb(69, 123, 157)");
+  await expect(page.locator(".grabbed-chip")).toHaveCount(0);
+
+  // It holds while the extraction goes on.
+  await page.waitForTimeout(1500);
+  await expect(locked).toHaveCount(1);
+  await expect(grabbed).toHaveCSS("background-color", "rgb(69, 123, 157)");
+
+  await tapAt(0.5, 0.2);
+  await expect(locked).toHaveCount(0);
+
+  // With every stripe pinned, one more tap changes nothing.
+  for (const [index, x] of [0.1, 0.3, 0.7, 0.9].entries()) {
+    await tapAt(x, 0.2);
+    await expect(locked).toHaveCount(index + 1);
+  }
+  await tapAt(0.5, 0.6);
+  await expect(locked).toHaveCount(4);
 });
 
 test("captures a synthetic camera frame and persists its palette with photo", async ({

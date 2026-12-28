@@ -63,3 +63,174 @@
 .palette-lock-hint.is-light-ink img {
   filter: invert(1);
 }
+
+/* === A color grabbed on the frame (grabbed-color.js) ===
+   A chip jumps from under the finger and lands on the number of its stripe,
+   which floods with the new color from there. The stripe is already painted
+   underneath: a sheet of the old color hides it until the chip lands. */
+
+@property --grab-x {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --grab-y {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --grab-flood {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
+
+:root {
+  --grab-flight: 520ms;
+}
+
+/* Same disc as .palette-lock-hint-number, whose place it takes on landing. */
+.grabbed-chip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 999;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 2px solid rgb(0 0 0 / 80%);
+  border-radius: var(--radius-pill);
+  background: var(--grab-color);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 95%);
+  pointer-events: none;
+  translate: calc(var(--from-x) + var(--grab-x) * var(--travel-x) - 50%)
+    calc(var(--from-y) + var(--grab-y) * var(--travel-y) - 50%);
+  animation:
+    /* Sideways: air drag, 1 - e^(-2t) scaled to end on 1. */
+    grab-x var(--grab-flight)
+      linear(
+        0, 0.178, 0.328, 0.455, 0.563, 0.654, 0.731, 0.796, 0.852, 0.898,
+        0.938, 0.972, 1
+      )
+      both,
+    /* Down: thrown upwards first, then gravity, 1.9t² - 0.9t. */
+    grab-y var(--grab-flight)
+      linear(
+        0, -0.04, -0.071, -0.092, -0.104, -0.106, -0.099, -0.082, -0.056,
+        -0.02, 0.025, 0.08, 0.144, 0.218, 0.301, 0.394, 0.496, 0.608, 0.729,
+        0.86, 1
+      )
+      both,
+    grab-size var(--grab-flight) var(--easing-in-out) both;
+}
+
+@keyframes grab-x {
+  to {
+    --grab-x: 1;
+  }
+}
+
+@keyframes grab-y {
+  to {
+    --grab-y: 1;
+  }
+}
+
+/* Swells past the fingertip at the top of the jump, stretches as it falls. */
+@keyframes grab-size {
+  0% {
+    scale: 0.4;
+  }
+
+  35% {
+    scale: 2.4;
+  }
+
+  85% {
+    scale: 1 1.35;
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+.palette-lock-hint.is-landing {
+  position: relative;
+  isolation: isolate;
+  animation: grab-flood 440ms var(--grab-flight) var(--easing-in-out) backwards;
+}
+
+.palette-lock-hint.is-landing::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--grab-replaced);
+  mask: radial-gradient(
+    circle at 50% calc(var(--space-8) + 0.6875rem),
+    transparent var(--grab-flood),
+    #000 calc(var(--grab-flood) + 1px)
+  );
+}
+
+@keyframes grab-flood {
+  from {
+    --grab-flood: 0%;
+  }
+}
+
+.palette-lock-hint.is-landing > * {
+  animation:
+    grab-wait var(--grab-flight),
+    /* Damped spring, ζ 0.45. */
+    grab-land 420ms var(--grab-flight)
+      linear(
+        0, 0.137, 0.436, 0.756, 1.008, 1.156, 1.205, 1.182, 1.123, 1.057,
+        1.003, 0.97, 0.958, 0.962, 0.973, 0.987, 0.998, 1.006, 1.008, 1.008,
+        1.006, 1.003, 1.001, 0.999, 1
+      );
+}
+
+@keyframes grab-wait {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes grab-land {
+  from {
+    scale: 1.45 0.6;
+  }
+
+  to {
+    scale: 1;
+  }
+}
+
+/* Every stripe is pinned: the locks shake their head. */
+.palette-lock-overlay.is-full img {
+  animation: locks-shake 360ms var(--easing-in-out);
+}
+
+@keyframes locks-shake {
+  20%,
+  60% {
+    translate: -0.1875rem 0;
+    rotate: -8deg;
+  }
+
+  40%,
+  80% {
+    translate: 0.1875rem 0;
+    rotate: 8deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palette-lock-overlay.is-full img {
+    animation: none;
+  }
+}

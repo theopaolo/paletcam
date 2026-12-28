@@ -527,6 +527,11 @@ zoomUi = createZoomUiController({
 exposureUi = createExposureUiController({
   cameraController,
   overlayHost: cameraViewportFrame,
+  isTapTaken: () => livePreviewController?.canGrabColor() === true,
+  onTap: (point) => {
+    // A tap that fails to read a frame does nothing, the next one retries.
+    void livePreviewController?.grabColorAt(point).catch(() => {});
+  },
 });
 
 gridUi = createCameraGridUiController({
@@ -774,8 +779,8 @@ function bindCaptureEvents() {
   bindManagedEventListener(captureContainer, "pointerdown", handleButtonPress);
   bindManagedEventListener(footerControls, "pointerdown", handleButtonPress);
   bindManagedEventListener(tuneTray, "pointerdown", handleButtonPress);
-  // Tapping the preview meters the exposure there (see exposure-ui.js), so
-  // pinning a colour is done from the palette strip below instead.
+  // A tap on a stripe pins it or lets it go. Taps on the preview go through
+  // exposure-ui.js, which meters there or, with the pins on, grabs the color.
   bindManagedEventListener(paletteCanvas, "pointerdown", (event) => {
     const paletteRect = paletteCanvas?.getBoundingClientRect();
     if (!paletteRect || paletteRect.width <= 0) {
