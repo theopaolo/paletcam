@@ -18,10 +18,16 @@ const PRESENCE_BASELINE_RATIO = 0.25;
 const PRESENCE_MAX_THRESHOLD = 0.004;
 const PRESENCE_MIN_THRESHOLD = 0.0005;
 const PRESENCE_BREACH_LIMIT = 2;
-// A color picked by hand can be an accent of a few dozen pixels, below the
-// floor above. It holds down to a few pixels, and through a longer gap, since
-// a speck drops out of some frames when the hand shakes.
+// A color picked by hand can be an accent of a few dozen pixels, or become one
+// when the user steps back. It holds down to about 25 pixels of the analysis
+// frame, 3 if it was that small when picked, and through a longer gap, since a
+// speck drops out of some frames when the hand shakes.
+const GRABBED_PRESENCE_MAX_THRESHOLD = 0.0002;
 const GRABBED_PRESENCE_MIN_THRESHOLD = 0.00002;
+// Extractions ignored after a camera restart (about 1 s). The first frames are
+// dark or tinted while the exposure settles: they say nothing about a pin, and
+// a black frame would even pass for a great deal of a dark one.
+const RESTART_GRACE_EXTRACTIONS = ACCUMULATOR_MAX_SIZE;
 
 /**
  * @returns {FrozenPinStore} see the factory body for the method contracts;
@@ -32,6 +38,7 @@ const GRABBED_PRESENCE_MIN_THRESHOLD = 0.00002;
 export function createFrozenPinStore() {
   const pins = new Map();
   const presenceBreaches = new Map();
+  let graceExtractions = 0;
 
   /** `grabbed`: the user picked the color on the frame instead of a stripe. */
   function freeze(slot, color, position, { grabbed = false } = {}) {
@@ -67,6 +74,11 @@ export function createFrozenPinStore() {
       return [];
     }
 
+    if (graceExtractions > 0) {
+      graceExtractions -= 1;
+      return [];
+    }
+
     const released = [];
     for (const { slot, presence, seen = false } of presenceEntries) {
       if (!pins.has(slot)) {
@@ -83,7 +95,7 @@ export function createFrozenPinStore() {
       state.maxPresence = Math.max(state.maxPresence, presence);
 
       const releaseThreshold = Math.min(
-        PRESENCE_MAX_THRESHOLD,
+        grabbed ? GRABBED_PRESENCE_MAX_THRESHOLD : PRESENCE_MAX_THRESHOLD,
         Math.max(
           grabbed ? GRABBED_PRESENCE_MIN_THRESHOLD : PRESENCE_MIN_THRESHOLD,
           state.maxPresence * PRESENCE_BASELINE_RATIO,
@@ -112,9 +124,19 @@ export function createFrozenPinStore() {
     return released;
   }
 
+  /**
+   * The camera stops and may come back on the same scene. After a grace, pins
+   * are judged as if just set, and let go as usual if their color is gone.
+   */
+  function holdThroughRestart() {
+    presenceBreaches.clear();
+    graceExtractions = RESTART_GRACE_EXTRACTIONS;
+  }
+
   function reset() {
     pins.clear();
     presenceBreaches.clear();
+    graceExtractions = 0;
   }
 
   return {
@@ -122,6 +144,7 @@ export function createFrozenPinStore() {
     release,
     releaseAll,
     processPresence,
+    holdThroughRestart,
     reset,
     has: (slot) => pins.has(slot),
     get: (slot) => pins.get(slot) ?? null,

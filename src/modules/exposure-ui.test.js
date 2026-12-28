@@ -189,7 +189,7 @@ describe("createExposureUiController", () => {
     const layer = findByClass(overlayHost, "camera-meter-layer");
     layer.setBoundingRect({ height: 640, left: 0, top: 0, width: 360 });
     const touch = (type, clientX, clientY, pointerId = 1) =>
-      layer.dispatch(type, { clientX, clientY, pointerId });
+      layer.dispatch(type, { clientX, clientY, pointerId, isPrimary: pointerId === 1 });
 
     touch("pointerdown", 90, 160);
     touch("pointermove", 94, 165);
@@ -211,6 +211,12 @@ describe("createExposureUiController", () => {
     touch("pointerdown", 260, 320, 2);
     touch("pointerup", 180, 320);
     touch("pointerup", 260, 320, 2);
+    // Nor is the second finger of a pinch whose first one had already slid.
+    touch("pointerdown", 180, 320);
+    touch("pointermove", 200, 320);
+    touch("pointerdown", 260, 320, 2);
+    touch("pointerup", 260, 320, 2);
+    touch("pointerup", 200, 320);
     expect(taps).toHaveLength(1);
     expect(meteringPoints).toHaveLength(1);
 

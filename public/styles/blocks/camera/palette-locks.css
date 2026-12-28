@@ -87,7 +87,8 @@
   initial-value: 100%;
 }
 
-:root {
+.grabbed-chip,
+.palette-lock-hint.is-landing {
   --grab-flight: 520ms;
 }
 

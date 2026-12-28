@@ -1,7 +1,7 @@
 import { drawFrameToCanvas } from "../camera-ui.js";
 import { findNearestColor, getContrastInkColor } from "../color-math.js";
 import { relativeLuminance } from "../color-space-oklch.js";
-import { createColorSmoother } from "../color-smoothing.js";
+import { createOklabColorSmoother } from "../color-smoothing.js";
 import {
   extractPaletteColors,
   getDominantColor,
@@ -13,6 +13,7 @@ import {
   drawOriginMarkers,
   hitTestOriginMarkers,
 } from "../palette-origins.js";
+import { boundaryFeedback } from "../ui-feedback.js";
 import { createFrozenPinStore } from "./frozen-pins.js";
 import { getCenteredAspectCropRect, getTargetFrameHeight } from "./geometry.js";
 import { playGrabbedColor, shakeLocks } from "./grabbed-color.js";
@@ -26,6 +27,8 @@ import {
 } from "./live-preview-timing.js";
 
 const PREVIEW_SMOOTHING_FACTOR = 0.16;
+/** RGB distance under which two colors look the same (about 0.02 ΔEOK). */
+const SAME_COLOR_DISTANCE = 12;
 /** Single color samples the crosshair this often: enough to follow the aim. */
 const CENTER_SAMPLE_INTERVAL_MS = 100;
 // Extraction cadence is time-based so cost stays constant across 60/120Hz
@@ -33,7 +36,6 @@ const CENTER_SAMPLE_INTERVAL_MS = 100;
 const HAPTIC_FREEZE_MS = 15;
 const HAPTIC_UNFREEZE_MS = 8;
 const HAPTIC_SCENE_RELEASE_PATTERN = [40, 60, 40];
-const HAPTIC_REFUSED_PATTERN = [12, 50, 12];
 
 function triggerHaptic(pattern) {
   try {
@@ -91,7 +93,7 @@ export function createLivePreviewController({
   const paletteContext = frameAcquisition.getPaletteContext();
   const originsOverlayContext = frameAcquisition.getOriginsOverlayContext();
   const activeAnalysisContext = frameAcquisition.getAnalysisContext();
-  const colorSmoother = createColorSmoother();
+  const colorSmoother = createOklabColorSmoother();
   const timing = createLivePreviewTiming({ ...timingOptions, onFrame: refresh });
   const extractionPipeline = createLivePreviewExtractionPipeline({
     worker: paletteExtractionWorker,
@@ -309,6 +311,7 @@ export function createLivePreviewController({
    * A tap on the preview while the pins are on. On the badge of a pin it lets
    * the pin go. Anywhere else it pins the color under the finger, in the
    * unpinned stripe closest to it so the palette moves as little as possible.
+   * A color that is already pinned keeps its stripe, its badge moves there.
    * @param {{ x: number, y: number }} point 0-1 across the preview
    */
   async function grabColorAt(point) {
@@ -330,7 +333,7 @@ export function createLivePreviewController({
 
     if (frozenPins.size() >= lastVisiblePaletteColors.length) {
       shakeLocks(paletteLockOverlay);
-      triggerHaptic(HAPTIC_REFUSED_PATTERN);
+      boundaryFeedback();
       return;
     }
 
@@ -345,6 +348,19 @@ export function createLivePreviewController({
       return;
     }
 
+    const pins = frozenPins.getEntries();
+    const nearestPin = findNearestColor(
+      color,
+      pins.map((pin) => pin.color),
+    );
+    if (nearestPin && nearestPin.distanceSquared <= SAME_COLOR_DISTANCE ** 2) {
+      const pin = pins[nearestPin.index];
+      frozenPins.freeze(pin.slot, pin.color, point, { grabbed: true });
+      originMarkerModel.pop(pin.slot);
+      triggerHaptic(HAPTIC_FREEZE_MS);
+      return;
+    }
+
     const freeStripes = lastVisiblePaletteColors
       .map((stripe, slot) => ({ ...stripe, slot }))
       .filter(({ slot }) => !frozenPins.has(slot));
@@ -355,7 +371,7 @@ export function createLivePreviewController({
 
     const { slot } = replaced;
     frozenPins.freeze(slot, color, point, { grabbed: true });
-    colorSmoother.place?.(slot, color);
+    colorSmoother.place(slot, color);
     originMarkerModel.pop(slot);
     lastVisiblePaletteColors[slot] = { ...color };
     lastPaintedColors = null;
@@ -407,24 +423,45 @@ export function createLivePreviewController({
     drawOriginMarkers(originsOverlayContext, markers, frameWidth, frameHeight);
   }
 
-  function reset() {
+  /** Forgets everything read from the camera, but not what the user pinned. */
+  function clearFrameState() {
     lastSmoothedFrameAt = Number.NaN;
     frameGrabGeneration += 1;
     isAwaitingFirstWorkerResult = false;
     extractionPipeline.reset();
     clearOriginMarkers();
-    frozenPins.reset();
     lastVisiblePaletteColors = [];
     lastPaintedColors = null;
     paintedPaletteWidth = 0;
     paintedPaletteHeight = 0;
-    paletteLockOverlay?.replaceChildren();
     cachedCameraTrackSettings = null;
     timing.resetCadence();
     lastCenterSampleAt = Number.NEGATIVE_INFINITY;
     ralPreview.clear();
-    colorSmoother.reset();
     ralPreview.reset();
+  }
+
+  function reset() {
+    clearFrameState();
+    frozenPins.reset();
+    colorSmoother.reset();
+    paletteLockOverlay?.replaceChildren();
+  }
+
+  /**
+   * The camera stops but is expected back: iOS restarts it on every focus, an
+   * app switch or an open gallery pauses it. Pins survive that, and the
+   * smoother keeps the slots: extractions list the pins last, and matching
+   * against the previous palette is what puts each one back in its stripe.
+   */
+  function suspend() {
+    if (frozenPins.size() === 0) {
+      reset();
+      return;
+    }
+    clearFrameState();
+    colorSmoother.resetKeepingSlots();
+    frozenPins.holdThroughRestart();
   }
 
   // Smoothed display colors lose the quantizer's `population`; recover each
@@ -722,6 +759,7 @@ export function createLivePreviewController({
     setStreaming(nextIsStreaming) {
       isStreaming = Boolean(nextIsStreaming);
     },
+    suspend,
     syncPinsSetting,
     canGrabColor: canToggleFreeze,
     grabColorAt,

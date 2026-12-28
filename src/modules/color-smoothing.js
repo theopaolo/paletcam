@@ -105,24 +105,37 @@ function averageAccumulatedLabs(accumulator) {
  *
  * @returns {{
  *   smooth: (rawColors: RgbColor[], lerpFactor: number) => RgbColor[],
- *   place?: (slot: number, color: RgbColor) => void,
+ *   place: (slot: number, color: RgbColor) => void,
  *   reset: () => void,
+ *   resetKeepingSlots: () => void,
  * }}
  */
-function createOklabColorSmoother() {
+export function createOklabColorSmoother() {
   let previousLabs = null;
   let displayColors = null;
   let lastRawColorsRef = null;
   let labAccumulator = [];
   /** @type {number[]} per slot, new extractions left to follow (0 = at rest) */
   let followSlots = [];
+  let isLandingAtOnce = false;
 
   function reset() {
+    isLandingAtOnce = false;
     previousLabs = null;
     displayColors = null;
     lastRawColorsRef = null;
     labAccumulator = [];
     followSlots = [];
+  }
+
+  /**
+   * Forgets the colors but not which slot each one is in: the next extraction
+   * lands at once, without a trace of the ones before, in the same order.
+   */
+  function resetKeepingSlots() {
+    labAccumulator = [];
+    followSlots = [];
+    isLandingAtOnce = true;
   }
 
   /**
@@ -173,6 +186,8 @@ function createOklabColorSmoother() {
     }
 
     const targetLabs = averageAccumulatedLabs(labAccumulator);
+    const step = isLandingAtOnce ? 1 : lerpFactor;
+    isLandingAtOnce = false;
 
     const smoothedLabs = [];
     const smoothedColors = targetLabs.map((targetLab, index) => {
@@ -200,9 +215,9 @@ function createOklabColorSmoother() {
       }
 
       const lab = {
-        L: prevLab.L + (targetLab.L - prevLab.L) * lerpFactor,
-        a: prevLab.a + (targetLab.a - prevLab.a) * lerpFactor,
-        b: prevLab.b + (targetLab.b - prevLab.b) * lerpFactor,
+        L: prevLab.L + (targetLab.L - prevLab.L) * step,
+        a: prevLab.a + (targetLab.a - prevLab.a) * step,
+        b: prevLab.b + (targetLab.b - prevLab.b) * step,
       };
       smoothedLabs.push(lab);
       return oklabToRgb(lab.L, lab.a, lab.b);
@@ -214,7 +229,7 @@ function createOklabColorSmoother() {
     return smoothedColors;
   }
 
-  return { smooth, place, reset };
+  return { smooth, place, reset, resetKeepingSlots };
 }
 
 // Exact pre-OKLab behavior, retained for the debug harness' before/after view.

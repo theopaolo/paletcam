@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createColorSmoother } from "./color-smoothing.js";
+import { createColorSmoother, createOklabColorSmoother } from "./color-smoothing.js";
 
 describe("createColorSmoother", () => {
   test("returns the raw palette on the first frame", () => {
@@ -42,7 +42,7 @@ describe("createColorSmoother", () => {
   });
 
   test("a placed color keeps its slot when the next extraction lists it elsewhere", () => {
-    const smoother = createColorSmoother();
+    const smoother = createOklabColorSmoother();
     const palette = [
       { r: 200, g: 40, b: 40 },
       { r: 40, g: 160, b: 60 },
@@ -56,6 +56,18 @@ describe("createColorSmoother", () => {
 
     const next = [{ ...palette[1] }, { ...palette[2] }, { ...grabbed }];
     expect(smoother.smooth(next, 0.16)).toEqual([grabbed, palette[1], palette[2]]);
+  });
+
+  test("a reset that keeps the slots lands on the next palette at once, in the old order", () => {
+    const smoother = createOklabColorSmoother();
+    const red = { r: 200, g: 40, b: 40 };
+    const green = { r: 40, g: 160, b: 60 };
+    for (let i = 0; i < 5; i += 1) smoother.smooth([{ ...red }, { ...green }], 0.16);
+
+    smoother.resetKeepingSlots();
+    const blue = { r: 40, g: 60, b: 200 };
+    // The pinned red comes last, as the selector lists it.
+    expect(smoother.smooth([blue, red], 0.16)).toEqual([red, blue]);
   });
 
   test("clears accumulated state when reset is called", () => {

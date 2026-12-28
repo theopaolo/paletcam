@@ -45,7 +45,7 @@ test.beforeEach(async ({ page }) => {
 
 /**
  * On iOS the focus of a fresh page restarts the camera once, 900 ms later
- * (camera-resume-policy.js), and a restart drops the pins. Let it pass.
+ * (camera-resume-policy.js), and taps go nowhere meanwhile. Let it pass.
  */
 async function openCamera(page, testInfo) {
   await page.goto("/");
@@ -93,18 +93,24 @@ test("a tap on the frame grabs the color under it, a tap on its marker lets it g
   const frame = await page.locator(".camera-meter-layer").boundingBox();
   const tapAt = (x, y) => page.mouse.click(frame.x + frame.width * x, frame.y + frame.height * y);
   const grabbed = locked.locator(".palette-lock-hint-number");
+  const blue = /^rgb\((68|69|70), 12[234], 15[678]\)$/;
 
   await tapAt(0.5, 0.2);
   await expect(locked).toHaveCount(1);
-  await expect(grabbed).toHaveCSS("background-color", "rgb(69, 123, 157)");
+  await expect(grabbed).toHaveCSS("background-color", blue);
   await expect(page.locator(".grabbed-chip")).toHaveCount(0);
 
   // It holds while the extraction goes on.
   await page.waitForTimeout(1500);
   await expect(locked).toHaveCount(1);
-  await expect(grabbed).toHaveCSS("background-color", "rgb(69, 123, 157)");
+  await expect(grabbed).toHaveCSS("background-color", blue);
 
-  await tapAt(0.5, 0.2);
+  // The same color elsewhere is not pinned twice, its marker moves there.
+  await tapAt(0.5, 0.7);
+  await page.waitForTimeout(300);
+  await expect(locked).toHaveCount(1);
+
+  await tapAt(0.5, 0.7);
   await expect(locked).toHaveCount(0);
 
   // With every stripe pinned, one more tap changes nothing.
@@ -114,6 +120,57 @@ test("a tap on the frame grabs the color under it, a tap on its marker lets it g
   }
   await tapAt(0.5, 0.6);
   await expect(locked).toHaveCount(4);
+});
+
+test("a grabbed color keeps its stripe while the app goes away and the camera restarts", async ({
+  page,
+}, testInfo) => {
+  await openCamera(page, testInfo);
+  const hints = page.locator(".palette-lock-hint");
+  await expect(hints).toHaveCount(4);
+  const frame = await page.locator(".camera-meter-layer").boundingBox();
+  await page.mouse.click(frame.x + frame.width / 2, frame.y + frame.height * 0.2);
+  // Blue is the middle band. Reading a canvas back can be off by a unit.
+  const readStripes = () =>
+    page.evaluate(() => {
+      const canvas = document.querySelector("#canvas-palette");
+      const context = canvas.getContext("2d");
+      return [...document.querySelectorAll(".palette-lock-hint")].map((hint, slot) => {
+        const x = (canvas.width * (slot + 0.5)) / 4;
+        const [r, g, b] = context.getImageData(x, canvas.height / 2, 1, 1).data;
+        return {
+          isLocked: hint.classList.contains("is-locked"),
+          isBlue: Math.hypot(r - 69, g - 123, b - 157) < 6,
+        };
+      });
+    });
+  const pinnedBlue = { isLocked: true, isBlue: true };
+  const other = { isLocked: false, isBlue: false };
+  await expect
+    .poll(async () => (await readStripes()).filter((stripe) => stripe.isLocked))
+    .toEqual([pinnedBlue]);
+  const slot = (await readStripes()).findIndex((stripe) => stripe.isLocked);
+
+  const setVisibility = (state) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  const countRequests = () =>
+    page.evaluate(() => window.__syntheticCameraTestState.requests.length);
+  const requestsBefore = await countRequests();
+  await setVisibility("hidden");
+  await setVisibility("visible");
+  if (testInfo.project.name === "mobile-webkit") {
+    await expect.poll(countRequests).toBeGreaterThan(requestsBefore);
+  }
+  // Past the grace after a restart, so a pin about to let go would be gone.
+  await page.waitForTimeout(3000);
+
+  // Same stripe, and the pinned color is not listed a second time.
+  expect(await readStripes()).toEqual(
+    [0, 1, 2, 3].map((index) => (index === slot ? pinnedBlue : other)),
+  );
 });
 
 test("captures a synthetic camera frame and persists its palette with photo", async ({

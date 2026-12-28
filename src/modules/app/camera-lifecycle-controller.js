@@ -181,7 +181,7 @@ export function createCameraLifecycleController({
   function pauseCameraPreview() {
     livePreviewController.setStreaming(false);
     livePreviewController.cancelRefresh();
-    livePreviewController.reset();
+    livePreviewController.suspend();
     cameraFeed?.pause?.();
     visualEffects.setCaptureGlowActive(false);
     captureMicroInteractions.cleanup();
@@ -384,7 +384,7 @@ export function createCameraLifecycleController({
   function handleCameraActiveChange(isCameraActive) {
     syncCameraFeedOrientation();
     if (!isCameraActive) {
-      livePreviewController.reset();
+      livePreviewController.suspend();
       getZoomUi()?.setDisabled();
       getExposureUi()?.setDisabled();
       visualEffects.setCaptureGlowActive(false);
@@ -416,6 +416,8 @@ export function createCameraLifecycleController({
 
   async function rotateCamera() {
     stopCurrentStream({ preserveResumeIntent: true });
+    // The other camera looks at another scene: nothing pinned here is in it.
+    livePreviewController.reset();
     return runStartOperation(() => cameraController.toggleFacingMode(), "rotate");
   }
 

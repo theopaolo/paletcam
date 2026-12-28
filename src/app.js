@@ -529,8 +529,7 @@ exposureUi = createExposureUiController({
   overlayHost: cameraViewportFrame,
   isTapTaken: () => livePreviewController?.canGrabColor() === true,
   onTap: (point) => {
-    // A tap that fails to read a frame does nothing, the next one retries.
-    void livePreviewController?.grabColorAt(point).catch(() => {});
+    void livePreviewController?.grabColorAt(point);
   },
 });
 

@@ -47,6 +47,7 @@ function createHarness({ isIOS = false, startImplementation = async () => true }
     getIsStreaming: mock(() => isStreaming),
     recordStoppedFrame: mock(() => {}),
     reset: mock(() => {}),
+    suspend: mock(() => {}),
     scheduleRefresh: mock(() => {}),
     setStreaming: mock((next) => {
       isStreaming = next;
@@ -203,6 +204,16 @@ describe("camera lifecycle controller", () => {
     expect(await harness.controller.rotateCamera()).toBe(true);
     expect(harness.cameraController.stopStream).toHaveBeenCalledTimes(1);
     expect(harness.cameraController.toggleFacingMode).toHaveBeenCalledTimes(1);
+    expect(harness.livePreviewController.reset).toHaveBeenCalledTimes(1);
+  });
+
+  test("a stopped camera suspends the preview, only a switch of camera resets it", () => {
+    const harness = createHarness({ isIOS: true });
+    harness.controller.handleCameraActiveChange(false);
+    harness.controller.handleAppHidden();
+    harness.controller.stopCurrentStream();
+    expect(harness.livePreviewController.suspend).toHaveBeenCalledTimes(3);
+    expect(harness.livePreviewController.reset).not.toHaveBeenCalled();
   });
 
   test("surface suspension cancels pending startup and blocks background resume work", async () => {

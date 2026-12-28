@@ -174,7 +174,9 @@ export function createExposureUiController({
 
   function handlePointerDown(event) {
     // A second finger turns the gesture into a pinch: zoom-ui.js takes over.
-    if (activePointerId !== null && event.pointerId !== activePointerId) {
+    // `isPrimary` stays false until every finger is up, so a finger that lands
+    // again in the middle of a pinch is not taken for a tap either.
+    if (event.isPrimary === false) {
       activePointerId = null;
       grabPoint = null;
       hideReticle();

@@ -115,6 +115,40 @@ describe("presence watchdog", () => {
     expect(store.processPresence(missed).map((pin) => pin.slot)).toEqual([0]);
   });
 
+  test("pins ride out a camera restart, then let go if their color is not back", () => {
+    const missed = [{ slot: 0, presence: 0 }];
+    const present = [{ slot: 0, presence: 0.02 }];
+    store.freeze(0, RED, null);
+    store.processPresence(present);
+
+    store.holdThroughRestart();
+    for (let i = 0; i < 9; i += 1) expect(store.processPresence(missed)).toEqual([]);
+    store.processPresence(present);
+    // Seen again: a real disappearance takes two misses, as before the restart.
+    expect(store.processPresence(missed)).toEqual([]);
+    expect(store.processPresence(missed)).toHaveLength(1);
+
+    store.freeze(0, RED, null);
+    store.holdThroughRestart();
+    for (let i = 0; i < 9; i += 1) expect(store.processPresence(missed)).toEqual([]);
+    expect(store.processPresence(missed)).toHaveLength(1);
+  });
+
+  test("the black first frames of a restart do not raise the bar of a dark pin", () => {
+    store.freeze(0, { r: 12, g: 10, b: 14 }, null);
+    store.holdThroughRestart();
+    for (let i = 0; i < 3; i += 1) store.processPresence([{ slot: 0, presence: 1 }]);
+    for (let i = 0; i < 20; i += 1) store.processPresence([{ slot: 0, presence: 0.002 }]);
+    expect(store.has(0)).toBe(true);
+  });
+
+  test("a grabbed color holds when the user steps back from it", () => {
+    store.freeze(0, RED, null, { grabbed: true });
+    store.processPresence([{ slot: 0, presence: 0.01 }]);
+    for (let i = 0; i < 20; i += 1) store.processPresence([{ slot: 0, presence: 0.0004 }]);
+    expect(store.has(0)).toBe(true);
+  });
+
   test("a presence recovery resets the breach counter", () => {
     store.freeze(0, RED, null);
     store.processPresence([{ slot: 0, presence: 0.02 }]);

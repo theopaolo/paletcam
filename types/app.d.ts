@@ -655,6 +655,7 @@ interface FrozenPinStore {
   processPresence(
     presence: Array<{ slot: number; presence: number; seen?: boolean }>,
   ): Array<{ slot: number; entry: FrozenPinEntry }>;
+  holdThroughRestart(): void;
   reset(): void;
 }
 
