@@ -134,8 +134,9 @@ export function fitPrint(frame, ratio) {
  * A loose print above everything, at rest in `box`.
  * @param {Node[]} content
  * @param {DOMRect} box
+ * @param {import("./print-hold.js").PrintPose} [pose] How the fingers left it, when it does not start at rest.
  */
-export function createLoosePrint(content, box) {
+export function createLoosePrint(content, box, pose = { x: 0, y: 0, scale: 1, angle: 0 }) {
   const print = document.createElement("div");
   print.className = "loose-print";
   print.setAttribute("aria-hidden", "true");
@@ -151,6 +152,14 @@ export function createLoosePrint(content, box) {
   print.appendChild(cutout);
   document.body.appendChild(print);
   const home = toSpot(box);
+  /** @type {PrintSpot} */
+  const start = {
+    x: home.x + pose.x,
+    y: home.y + pose.y,
+    width: home.width * pose.scale,
+    height: home.height * pose.scale,
+    rotate: `${pose.angle}deg`,
+  };
 
   const toFrame = (spot) => ({
     translate: `${spot.x - home.x}px ${spot.y - home.y}px`,
@@ -193,9 +202,9 @@ export function createLoosePrint(content, box) {
     /** From where it lies up to the viewer. @param {PrintSpot} from */
     liftFrom: (from) => fly(from, home, { duration: LIFT_MS, easing: EASE_LIFT }),
     /** Down to its place in a gallery. @param {PrintSpot} to */
-    returnTo: (to) => fly(home, to, { duration: RETURN_MS, easing: EASE_RETURN }),
+    returnTo: (to) => fly(start, to, { duration: RETURN_MS, easing: EASE_RETURN }),
     /** The hand taking it, played while the app works out where it goes. */
-    pickUp: () => void fly(home, held, { duration: PICK_UP_MS, easing: "ease-out" }),
+    pickUp: () => void fly(start, held, { duration: PICK_UP_MS, easing: "ease-out" }),
     /** Thrown from the hand onto the slip, or off the screen. @param {PrintSpot | null} to */
     async toss(to) {
       cutout.animate(

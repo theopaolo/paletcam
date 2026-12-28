@@ -158,8 +158,14 @@
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  touch-action: manipulation;
+  touch-action: pan-x;
   background: var(--color-surface-raised);
+}
+
+/* A print brought closer takes every finger: no swipe to the next one. */
+.palette-viewer-track.is-zoomed {
+  overflow: hidden;
+  touch-action: none;
 }
 
 .palette-viewer-spacer {
@@ -182,8 +188,33 @@
   scroll-snap-align: center;
   scroll-snap-stop: always;
   padding: 0 var(--space-8);
+  overflow: hidden;
   background: var(--color-surface-raised);
+}
+
+/* What the fingers move, see print-hold.js. Let go, the print glides like one
+   lifted out of a gallery (EASE_LIFT in print-flight.js). The perspective
+   comes along, so a zoomed print turns over like one at rest. */
+.palette-viewer-holder {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   perspective: 62.5rem;
+  transition:
+    translate 0.42s cubic-bezier(0.22, 1.1, 0.36, 1),
+    scale 0.42s cubic-bezier(0.22, 1.1, 0.36, 1),
+    rotate 0.42s cubic-bezier(0.22, 1.1, 0.36, 1);
+}
+
+.palette-viewer-holder.is-held {
+  transition: none;
+  will-change: translate, scale, rotate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palette-viewer-holder {
+    transition: none;
+  }
 }
 
 .palette-viewer-image {

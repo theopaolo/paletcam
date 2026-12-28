@@ -20,6 +20,7 @@ import {
   pressSlip,
   vacate,
 } from "./print-flight.js";
+import { bindPrintHold } from "./print-hold.js";
 import { runSessionBoundAction } from "./session-bound-action.js";
 
 const VIEWER_WINDOW_RADIUS = 2;
@@ -69,6 +70,8 @@ let versoToolsPromise = null;
 /** Ends the arrival in progress, if any. */
 let finishArrival = () => {};
 let isLeavingForCamera = false;
+/** @type {ReturnType<typeof bindPrintHold> | null} */
+let printHold = null;
 
 function loadVersoTools() {
   if (!versoToolsPromise) {
@@ -552,12 +555,17 @@ function createSlideState(palette, index) {
   versoFace.className = "palette-viewer-face palette-viewer-face--verso";
 
   flip.append(rectoFace, versoFace);
-  slide.appendChild(flip);
+  // Moved by the fingers (print-hold.js), so the turn stays the flip's own.
+  const holder = document.createElement("div");
+  holder.className = "palette-viewer-holder";
+  holder.appendChild(flip);
+  slide.appendChild(holder);
 
   const slideState = {
     index,
     paletteId: palette.id,
     slide,
+    holder,
     flip,
     versoFace,
     image,
@@ -652,6 +660,9 @@ function renderViewerWindow({ reset = false } = {}) {
   children.push(createViewerSpacer(session.palettes.length - lastIndex - 1));
   session.slideStates = nextStates;
   viewerTrack.replaceChildren(...children);
+  if (printHold?.getHeld() !== getActiveSlideState()) {
+    printHold?.release();
+  }
 }
 
 async function loadSlideAsset(index) {
@@ -1036,6 +1047,7 @@ function copyActivePrint() {
   if (!slideState || slideState.loadState !== "loaded" || !canFlyPrints()) {
     return null;
   }
+  const pose = printHold?.release();
   const frame = slideState.flip.getBoundingClientRect();
   if (!frame.width) {
     return null;
@@ -1050,7 +1062,7 @@ function copyActivePrint() {
     width: `${frame.width}px`,
     height: `${frame.height}px`,
   });
-  const print = createLoosePrint([copy], box);
+  const print = createLoosePrint([copy], box, pose);
   return {
     ...print,
     /** A print seen from the back turns over on its way. */
@@ -1140,6 +1152,7 @@ function playStepIn() {
 function resetViewerFrame() {
   clearPendingTrackAlignment();
   clearPendingTrackScroll();
+  printHold?.release();
   if (viewerTrack) {
     viewerTrack.innerHTML = "";
     viewerTrack.scrollLeft = 0;
@@ -1204,6 +1217,7 @@ function handleWindowResize() {
     return;
   }
 
+  printHold?.release();
   scheduleTrackAlignment();
 }
 
@@ -1322,6 +1336,14 @@ function bindViewerPanelEvents() {
     { signal },
   );
   viewerTrack?.addEventListener("scroll", handleTrackScroll, { passive: true, signal });
+  if (viewerTrack) {
+    printHold = bindPrintHold({
+      track: viewerTrack,
+      getActiveSlide: getActiveSlideState,
+      alignTrack: scrollToActiveSlide,
+      signal,
+    });
+  }
   window.addEventListener("resize", handleWindowResize, { signal });
   unsubscribeLocaleChange = subscribeLocaleChange(handleLocaleChange);
   unsubscribeViewerPanelClosing = subscribeSharedPanelClosing(

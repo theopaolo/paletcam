@@ -26,6 +26,7 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 - Prints move like objects. Opening a catch lifts it from its card, its day or the last-catch thumbnail, and closing the viewer sends it back there. Deleting throws it onto an undo slip in its own color, with a ring for the time left, and undoing brings it back. Deleting several shows them as a pile. None of it plays under reduced motion.
 - Every message, the install banner included, is a slip of paper like the undo slip: dyed with the catch it speaks of, which it shows for an export, a share or a publication, otherwise with the app's yellow, or red when something failed. When several undo slips are waiting, the latest lies on top.
+- A catch can be taken in hand in the viewer, front and back: two fingers zoom and turn it, one finger moves it around once it is zoomed, a tap puts it back. A small tilt squares up when let go. Swiping to the next catch waits until it is back in its place.
 - A note takes the place of the brand line on a catch in the grid and the viewer. Exports keep the brand line on the front and the note on the back.
 
 ### Changed
